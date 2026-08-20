@@ -3,9 +3,11 @@
  * integration that at least one `idf-mobilite-card` is currently displayed,
  * so it can poll the PRIM API only while someone is actually watching.
  *
- * The backend is expected to expose a `idf_mobilite_assistant.heartbeat`
+ * The backend is expected to expose a `idf_mobilite_assistant.refresh`
  * service, and to debounce heartbeats received less than a minute apart
- * (several devices/dashboards showing the card will each send their own).
+ * (several devices/dashboards showing the card will each send their own) —
+ * with a 5% tolerance, i.e. a signal received 58s after the previous one is
+ * not ignored.
  *
  * This module is a plain singleton (not tied to any card instance) so that
  * no matter how many `idf-mobilite-card` elements are mounted on the same
@@ -15,7 +17,7 @@
 
 const HEARTBEAT_INTERVAL_MS = 60 * 1000;
 const HEARTBEAT_DOMAIN = "idf_mobilite_assistant";
-const HEARTBEAT_SERVICE = "heartbeat";
+const HEARTBEAT_SERVICE = "refresh";
 
 class HeartbeatManager {
     constructor() {

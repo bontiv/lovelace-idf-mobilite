@@ -298,14 +298,14 @@ destination_scroll: true
 Pour limiter les appels à l'API PRIM aux moments où la carte est réellement affichée, la carte envoie un signal ("heartbeat") toutes les 60 secondes vers le backend, via un appel de service Home Assistant :
 
 ```js
-hass.callService('idf_mobilite_assistant', 'heartbeat', {})
+hass.callService('idf_mobilite_assistant', 'refresh', {})
 ```
 
 - Un seul heartbeat est émis par minute et par panel, même si plusieurs cartes sont affichées simultanément (dédupliqué côté carte).
-- Si la carte est affichée sur plusieurs appareils/dashboards en parallèle, le backend peut recevoir plusieurs signaux par minute : il lui appartient de les dédupliquer (par exemple en ignorant tout heartbeat reçu moins de 60 secondes après le précédent).
-- Si le service `idf_mobilite_assistant.heartbeat` n'est pas disponible (intégration compagnon absente ou trop ancienne), la carte continue de fonctionner normalement sans envoyer de heartbeat.
+- Si la carte est affichée sur plusieurs appareils/dashboards en parallèle, le backend peut recevoir plusieurs signaux par minute : il lui appartient de les dédupliquer (par exemple en ignorant tout heartbeat reçu moins de 60 secondes après le précédent, avec une tolérance de 5% — un signal reçu à 58 secondes n'est donc pas ignoré).
+- Si le service `idf_mobilite_assistant.refresh` n'est pas disponible (intégration compagnon absente ou trop ancienne), la carte continue de fonctionner normalement sans envoyer de heartbeat.
 
-Ce mécanisme nécessite une version compatible de l'intégration [idf-mobilite-assistant](https://github.com/yyrkoon94/idf-mobilite-assistant) exposant ce service et pilotant son polling en conséquence.
+Ce mécanisme nécessite une version compatible de l'intégration [idf-mobilite-assistant](https://github.com/yyrkoon94/idf-mobilite-assistant) exposant ce service (option « Polling en arrière-plan » à désactiver côté backend pour en bénéficier) et pilotant son polling en conséquence.
 
 ## Crédits
 
