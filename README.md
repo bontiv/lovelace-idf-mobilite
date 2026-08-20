@@ -293,6 +293,20 @@ destination_scroll: true
 > L'exemple ci-dessus utilise le nouveau format `entities`. L'ancien format à plat (`entity` / `second_entity` / suffixes `_first_line` / `_second_line`) reste accepté, voir [Rétrocompatibilité](#rétrocompatibilité).
 
 
+## Heartbeat vers le backend (quota PRIM)
+
+Pour limiter les appels à l'API PRIM aux moments où la carte est réellement affichée, la carte envoie un signal ("heartbeat") toutes les 60 secondes vers le backend, via un appel de service Home Assistant :
+
+```js
+hass.callService('idf_mobilite_assistant', 'heartbeat', {})
+```
+
+- Un seul heartbeat est émis par minute et par panel, même si plusieurs cartes sont affichées simultanément (dédupliqué côté carte).
+- Si la carte est affichée sur plusieurs appareils/dashboards en parallèle, le backend peut recevoir plusieurs signaux par minute : il lui appartient de les dédupliquer (par exemple en ignorant tout heartbeat reçu moins de 60 secondes après le précédent).
+- Si le service `idf_mobilite_assistant.heartbeat` n'est pas disponible (intégration compagnon absente ou trop ancienne), la carte continue de fonctionner normalement sans envoyer de heartbeat.
+
+Ce mécanisme nécessite une version compatible de l'intégration [idf-mobilite-assistant](https://github.com/yyrkoon94/idf-mobilite-assistant) exposant ce service et pilotant son polling en conséquence.
+
 ## Crédits
 
 Carte inspirée du travail de [Lesensei](https://github.com/lesensei) sur [idfm-card](https://github.com/lesensei/idfm-card) et de [yyrkoon94](https://github.com/yyrkoon94/lovelace-idf-mobilite).
