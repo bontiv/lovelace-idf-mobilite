@@ -43,11 +43,11 @@ class IDFMobiliteCardEditor extends LitElement {
 
   get _entity() { return this._config.entity || ""; }
   get _second_entity() { return this._config.second_entity || ""; }
-get _messages() {
-  return Array.isArray(this._config.messages)
-    ? this._config.messages
-    : [];
-}
+  get _messages() {
+    return Array.isArray(this._config.messages)
+      ? this._config.messages
+      : [];
+  }
   get _filter_messages() { return this._config.filter_messages || ""; }
   get _lineType() { return this._config.lineType || "RER"; }
 
@@ -59,6 +59,8 @@ get _messages() {
   get _display_delays_message() { return this._config.display_delays_message || false; }
   get _display_no_service_message() { return this._config.display_no_service_message || false; }
   get _no_messages_scroll() { return this._config.no_messages_scroll || false; }
+  get _enable_message_carousel() { return this._config.enable_message_carousel || false; }
+  get _max_tabs() { return this._config.max_tabs ?? 3; }
 
   get _exclude_lines() { return this._config.exclude_lines || ""; }
   get _exclude_lines_ref() {
@@ -121,8 +123,8 @@ get _messages() {
           ${this._renderLineTypeSelector()}
 
           ${this._lineType === "RER"
-            ? this._renderReplacementBusOption()
-            : ""}
+        ? this._renderReplacementBusOption()
+        : ""}
 
           <br/>
           ${this._renderTabs()}
@@ -177,7 +179,7 @@ get _messages() {
   }
 
   _renderBusExclusionSwicthFirst() {
-  return html`
+    return html`
     <div>
         <span style="vertical-align: super;padding-right:5px;">Exclure ces destinations</span>
         <ha-switch
@@ -281,10 +283,10 @@ get _messages() {
           .label=${"Références de lignes"}
           .value=${this._exclude_lines_ref}
           @value-changed=${(ev) => {
-            ev.stopPropagation();
-            this._config = { ...this._config, exclude_lines_ref: ev.detail.value };
-            fireEvent(this, "config-changed", { config: this._config });
-          }}
+        ev.stopPropagation();
+        this._config = { ...this._config, exclude_lines_ref: ev.detail.value };
+        fireEvent(this, "config-changed", { config: this._config });
+      }}
         ></ha-selector>
 
         ${this._lineType === "RER" ? this._renderRerOptionsFirst() : ""}
@@ -319,10 +321,10 @@ get _messages() {
           .label=${"Exclure les références de lignes"}
           .value=${this._exclude_second_lines_ref}
           @value-changed=${(ev) => {
-            ev.stopPropagation();
-            this._config = { ...this._config, exclude_second_lines_ref: ev.detail.value };
-            fireEvent(this, "config-changed", { config: this._config });
-          }}
+        ev.stopPropagation();
+        this._config = { ...this._config, exclude_second_lines_ref: ev.detail.value };
+        fireEvent(this, "config-changed", { config: this._config });
+      }}
         ></ha-selector>
 
         ${this._lineType === "RER" ? this._renderRerOptionsSecond() : ""}
@@ -337,11 +339,11 @@ get _messages() {
         <ha-form
           .hass=${this.hass}
           .data=${{
-            messages: this._messages,
-            filter_messages: this._filter_messages,
-            display_info_message: this._display_info_message,
-            no_messages_scroll: this._no_messages_scroll
-          }}
+        messages: this._messages,
+        filter_messages: this._filter_messages,
+        display_info_message: this._display_info_message,
+        no_messages_scroll: this._no_messages_scroll
+      }}
           .schema=${this._schemaMessages()}
           @value-changed=${this._valueChangedForm}
         ></ha-form>
@@ -376,6 +378,7 @@ get _messages() {
           ></ha-switch>
         </ha-formfield>
         <br/>
+        ${!this._enable_message_carousel ? html`
         <ha-formfield label="Ne pas faire défiler les messages">
           <ha-switch
             .checked=${this._no_messages_scroll}
@@ -383,31 +386,50 @@ get _messages() {
             @change=${this._valueChanged}
           ></ha-switch>
         </ha-formfield>
+        <br/>` : ""}
+        <ha-formfield label="Activer le carrousel de messages">
+          <ha-switch
+            .checked=${this._enable_message_carousel}
+            .configValue=${"enable_message_carousel"}
+            @change=${this._valueChanged}
+          ></ha-switch>
+        </ha-formfield>
+        <br/>
+        ${this._enable_message_carousel ? html`
+        <ha-input
+          label="Nombre maximum d'onglets visibles"
+          type="number"
+          min="1"
+          .value=${this._max_tabs}
+          .configValue=${"max_tabs"}
+          @input=${this._valueChanged}
+        ></ha-input>
+        ` : ""}
     `;
   }
   _schemaMessages() {
-  return [
-    {
-      name: "messages",
-      label: "Messages (RESTFul sensors)",
-      selector: {
-        entity: {
-          multiple: true,
-          include_entities: this.getRestMessageSensors()
+    return [
+      {
+        name: "messages",
+        label: "Messages (RESTFul sensors)",
+        selector: {
+          entity: {
+            multiple: true,
+            include_entities: this.getRestMessageSensors()
+          }
         }
-      }
-    },
-  ];
-}
+      },
+    ];
+  }
   _valueChangedForm(ev) {
-  ev.stopPropagation();
-  const newConfig = { ...this._config, ...ev.detail.value };
-  this._config = newConfig;
+    ev.stopPropagation();
+    const newConfig = { ...this._config, ...ev.detail.value };
+    this._config = newConfig;
 
-  this.dispatchEvent(
-    new CustomEvent("config-changed", { detail: { config: this._config } })
-  );
-}
+    this.dispatchEvent(
+      new CustomEvent("config-changed", { detail: { config: this._config } })
+    );
+  }
 
   /* ----------------------------------------------------
      OPTIONS GÉNÉRALES

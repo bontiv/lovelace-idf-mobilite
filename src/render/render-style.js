@@ -172,6 +172,14 @@ export const IDFMobiliteStyles = css`
 .badge-delays { color: #ffae42; }
 .badge-other { color: #516077; }
 
+.severity-icon {
+    width: 18px;
+    height: 18px;
+    vertical-align: text-bottom;
+    margin-right: 6px;
+    margin-left: 2px;
+}
+
 @keyframes blinker { 50% { opacity: 0; } }
 @keyframes ScrollMessage {
     0% { transform: translate(50%); }
@@ -585,5 +593,150 @@ export const IDFMobiliteStyles = css`
     padding-bottom: 0;
 }
 
+/* ------------------------------------------------------------
+   MODE CARROUSEL DE MESSAGES
+------------------------------------------------------------ */
+.idf-message-container {
+  display: flex;
+  width: 100%;
+  margin-left: -10px;
+  position: relative;
+  background: #516077;
+}
+
+.idf-message-sidebar {
+  width: 65px;
+  background: #f0f0f0;
+  display: flex;
+  flex-direction: column;
+  margin-top: 17px;
+  height: 100%;
+}
+
+.idf-message-content {
+  flex: 1;
+  padding: 12px;
+  border-left: solid #516077 4px;
+  background: white;
+}
+
+.idf-message-tab {
+  display: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.idf-message-tab.active {
+  display: block;
+  opacity: 1;
+}
+
+.idf-message-sidebar-item {
+  display: flex;
+  height: 35px;
+  cursor: pointer;
+  padding-left: 2px;
+  opacity: 0.7;
+  border-bottom: solid #516077 1px;
+}
+
+.idf-message-sidebar-item.active {
+  border-left-color: #007bff;
+  background: #ffffff;
+  opacity: 1;
+}
+
+.sidebar-mode-icon img {
+  height: 20px;
+  margin-right: 1px;
+  margin-top: 2px;
+  margin-left: 2px;
+  display: flex;
+  opacity: 0.33;
+}
+
+.sidebar-line-icon {
+    display: flex;
+    align-items: center;
+}
+.sidebar-line-icon img {
+  height: 22px;
+  vertical-align: middle;
+}
+
+/* Animation de glissement vertical uniquement pour la sidebar */
+.idf-sidebar-slide {
+    transition: transform 0.35s ease-in-out;
+    transform: translateY(-40px); /* hauteur d'un onglet */
+}
+
+.idf-message-current-mode {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 69px;
+    height: 48px;
+    display: flex;
+    justify-content: end;
+    align-items: center;
+    background: white;
+    z-index: 10;
+    border-bottom: solid #516077 4px;
+}
+
+.current-mode-icon {
+    width: 30px;
+    height: 30px;
+    opacity: 0.33;
+}
+
+/* Agrandir l'icône de ligne dans le corps du message en mode carrousel */
+.idf-message-container .idf-message-content .message-line-icon {
+    width: 28px;
+    height: auto;
+    margin-right: 8px;
+}
+
+/* Agrandir aussi les lignes en mode "pill" (pas de SVG) */
+.idf-message-container .idf-message-content .message-line-pill {
+    font-size: 1.1em;
+    padding: 4px 10px;
+    border-radius: 6px;
+    margin-right: 8px;
+    display: inline-block;
+}
+
+.idf-message-container .severity-icon {
+    width: 20px;
+    height: 20px;
+    vertical-align: text-top;
+    margin-left: -15px;
+}
+
+/* Zone de texte */
+.idf-message-text {
+  overflow: hidden;
+  position: relative;
+}
+
+/* Animation verticale ping-pong */
+.idf-message-text.scroll-vertical {
+  animation: idf-vertical-scroll var(--scroll-duration) linear infinite;
+}
+
+@keyframes idf-vertical-scroll {
+  /* Pause en haut */
+  0%   { transform: translateY(0); }
+  10%  { transform: translateY(0); }
+
+  /* Descente lente */
+  80%  { transform: translateY(var(--scroll-distance)); }
+
+  /* Pause en bas */
+  99%  { transform: translateY(var(--scroll-distance)); }
+
+  /* Reset instantané */
+  100% { transform: translateY(0); }
+}
 
 `;

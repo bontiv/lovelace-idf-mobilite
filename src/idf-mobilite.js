@@ -1,7 +1,7 @@
 import {
-  LitElement,
-  html,
-  css,
+    LitElement,
+    html,
+    css,
 } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
@@ -23,6 +23,21 @@ class IDFMobiliteCard extends LitElement {
         };
     }
 
+    constructor() {
+        super();
+        // Handlers/état internes du carrousel de messages (non réactifs)
+        this._carouselClickHandler = null;
+        this._messageTabsInterval = null;
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        if (this._messageTabsInterval) {
+            clearInterval(this._messageTabsInterval);
+            this._messageTabsInterval = null;
+        }
+    }
+
     /********************************************************
     **                                                     **
     **                      MAIN RENDER                    **
@@ -39,70 +54,70 @@ class IDFMobiliteCard extends LitElement {
                     <div class="${this.getContentClass()}">
                     <!-- Type RER -->
                     ${this.config.lineType === "RER"
-                        ? this.createRERContent(
-                            this.hass.states[this.config.entity],
-                            this.config.exclude_lines,
-                            this.config.exclude_lines_ref,
-                            this.config.nb_departure_first_line,
-                            this.config.show_hour_departure_first_line,
-                            this.config.show_hour_departure_index_first_line,
-                            this.config.show_departure_platform_first_line,
-                            this.config.group_destination_first_line,
-                            this.config.group_destination_name_first_line,
-                            this.config.max_delay_first_line,
-                            this.config.show_replacement_bus
-                        )
-                    : ""}
+                ? this.createRERContent(
+                    this.hass.states[this.config.entity],
+                    this.config.exclude_lines,
+                    this.config.exclude_lines_ref,
+                    this.config.nb_departure_first_line,
+                    this.config.show_hour_departure_first_line,
+                    this.config.show_hour_departure_index_first_line,
+                    this.config.show_departure_platform_first_line,
+                    this.config.group_destination_first_line,
+                    this.config.group_destination_name_first_line,
+                    this.config.max_delay_first_line,
+                    this.config.show_replacement_bus
+                )
+                : ""}
                     <!-- Type BUS -->
                     ${this.config.lineType === "BUS"
-                        ? this.createBUSContent(
-                            this.hass.states[this.config.entity],
-                            this.config.exclude_lines,
-                            this.config.exclude_lines_ref,
-                            this.config.included_destination,
-                            this.config.show_only_included
-                        )
-                        : ""}
+                ? this.createBUSContent(
+                    this.hass.states[this.config.entity],
+                    this.config.exclude_lines,
+                    this.config.exclude_lines_ref,
+                    this.config.included_destination,
+                    this.config.show_only_included
+                )
+                : ""}
                     <!-- Deuxieme entitté Type RER -->
                     ${this.config.second_entity && this.config.lineType === "RER"
-                        ? this.createRERContent(
-                            this.hass.states[this.config.second_entity],
-                            this.config.exclude_second_lines,
-                            this.config.exclude_second_lines_ref,
-                            this.config.nb_departure_second_line,
-                            this.config.show_hour_departure_second_line,
-                            this.config.show_hour_departure_index_second_line,
-                            this.config.show_departure_platform_second_line,
-                            this.config.group_destination_second_line,
-                            this.config.group_destination_name_second_line,
-                            this.config.max_delay_second_line,
-                            this.config.show_replacement_bus,
-                            true
-                        )
-                        : ""}
+                ? this.createRERContent(
+                    this.hass.states[this.config.second_entity],
+                    this.config.exclude_second_lines,
+                    this.config.exclude_second_lines_ref,
+                    this.config.nb_departure_second_line,
+                    this.config.show_hour_departure_second_line,
+                    this.config.show_hour_departure_index_second_line,
+                    this.config.show_departure_platform_second_line,
+                    this.config.group_destination_second_line,
+                    this.config.group_destination_name_second_line,
+                    this.config.max_delay_second_line,
+                    this.config.show_replacement_bus,
+                    true
+                )
+                : ""}
                     <!-- Deuxieme entitté Type BUS -->
                     ${this.config.second_entity && this.config.lineType === "BUS"
-                        ? this.createBUSContent(
-                            this.hass.states[this.config.second_entity],
-                            this.config.exclude_second_lines,
-                            this.config.exclude_second_lines_ref,
-                            this.config.included_second_lines_destination,
-                            this.config.show_only_included_second_lines,
-                            true
-                        )
-                        : ""}
+                ? this.createBUSContent(
+                    this.hass.states[this.config.second_entity],
+                    this.config.exclude_second_lines,
+                    this.config.exclude_second_lines_ref,
+                    this.config.included_second_lines_destination,
+                    this.config.show_only_included_second_lines,
+                    true
+                )
+                : ""}
                     <!-- Messages -->
                     ${this.createMessageDisplay()}
                     </div>
                     <!-- Logo RATP en mode screen -->
                     ${this.config.show_screen
-                    ? html`
+                ? html`
                         <div class="ratp-img">
             <img src="${images['ratp.png']}" class="ratp-image">
                             <div class="blink-point"></div>
                         </div>
                         `
-                    : ""}
+                : ""}
                 </div>
             </div>
         </ha-card>
@@ -138,7 +153,7 @@ class IDFMobiliteCard extends LitElement {
         const model = parseRerFromSiri(lineDatas, exclude_lines, exclude_lines_ref, nb_departure, groupDestination, groupDestinationName, max_delay, show_replacement_bus)
         if (!model)
             return
-         return html`
+        return html`
             ${renderRER(model, this.config, images, second_entity)}
         `;
     }
@@ -171,7 +186,7 @@ class IDFMobiliteCard extends LitElement {
             messagesList.map(id => this.hass.states[id]).filter(Boolean)
         );
 
-        const noScroll = this.config.no_messages_scroll === true;
+        const noScroll = this.config.no_messages_scroll === true || this.config.enable_message_carousel === true;
         const htmlString = renderMessages(model, this.config, images, noScroll);
 
         if (!htmlString) {
@@ -187,12 +202,12 @@ class IDFMobiliteCard extends LitElement {
                     ${this.config.show_screen ? "with-screen" : this.config.wall_panel ? "footer-nobg" : ""}">
 
             ${noScroll
-            ? html`
+                ? html`
                 <div class="message-div-text-fix">
                     ${unsafeHTML(htmlString)}
                 </div>
                 `
-            : html`
+                : html`
                 <div class="message-div-text"
                     style="animation: ScrollMessage ${textSpeed}s linear infinite;">
                     ${unsafeHTML(htmlString)}
@@ -205,37 +220,104 @@ class IDFMobiliteCard extends LitElement {
     updated() {
         super.updated();
 
+        // ------------------------------------------------------------
+        // Carrousel de messages (onglets + sidebar rotatifs)
+        // ------------------------------------------------------------
+        if (this.config?.enable_message_carousel) {
+            this._attachCarouselClickHandler();
+
+            // Recalcule le scroll vertical après le rendu réel
+            requestAnimationFrame(() => {
+                this._updateVerticalScroll();
+            });
+
+            if (!this._messageTabsInterval) {
+                this._messageTabsInterval = setInterval(() => {
+                    const root = this.shadowRoot;
+                    if (!root) return;
+
+                    const sidebarContainer = root.querySelector(".idf-message-sidebar");
+                    const tabs = Array.from(root.querySelectorAll(".idf-message-tab"));
+                    const sidebar = Array.from(root.querySelectorAll(".idf-message-sidebar-item"));
+
+                    if (tabs.length <= 1) return;
+
+                    // 1. Animer uniquement la sidebar
+                    sidebarContainer.classList.add("idf-sidebar-slide");
+
+                    // 2. Attendre la fin de l'animation
+                    setTimeout(() => {
+
+                        // 3. Déplacer le premier onglet à la fin
+                        sidebarContainer.appendChild(sidebar[0]);
+                        tabs[0].parentElement.appendChild(tabs[0]);
+
+                        // 3bis. Mettre à jour l'icône de mode du header
+                        const newTabs = Array.from(root.querySelectorAll(".idf-message-tab"));
+                        const activeTab = newTabs[0];
+                        const mode = activeTab.getAttribute("data-line-mode");
+
+                        const modeImg = root.querySelector(".current-mode-icon");
+                        if (modeImg && mode && images[`${mode}.png`]) {
+                            modeImg.src = images[`${mode}.png`];
+                        }
+
+                        // 4. Retirer l'animation
+                        sidebarContainer.classList.remove("idf-sidebar-slide");
+
+                        // 5. Re-sélectionner les éléments
+                        const newSidebar = Array.from(root.querySelectorAll(".idf-message-sidebar-item"));
+
+                        // 6. Désactiver tous
+                        newTabs.forEach(t => t.classList.remove("active"));
+                        newSidebar.forEach(s => s.classList.remove("active"));
+
+                        // 7. Activer le premier (le bon)
+                        newTabs[0].classList.add("active");
+                        newSidebar[0].classList.add("active");
+
+                        this._updateVerticalScroll();
+
+                    }, 350); // durée de l'animation
+
+                }, 20000);
+            }
+        } else if (this._messageTabsInterval) {
+            clearInterval(this._messageTabsInterval);
+            this._messageTabsInterval = null;
+        }
+
         // Scroll désactivé → on supprime tout
         if (!this.config || this.config.destination_scroll !== true) {
             this.shadowRoot.querySelectorAll(".destination-scroll, .rer-title-scroll")
-            .forEach(el => el.style.animation = "none");
+                .forEach(el => el.style.animation = "none");
             return;
         }
 
         // Fonction interne pour appliquer le scroll
         const applyScroll = (selector) => {
             this.shadowRoot.querySelectorAll(selector).forEach(scrollEl => {
-            const container = scrollEl.parentElement;
-            if (!container) return;
+                const container = scrollEl.parentElement;
+                if (!container) return;
 
-            const containerWidth = container.offsetWidth;
-            const textWidth = scrollEl.scrollWidth;
+                const containerWidth = container.offsetWidth;
+                const textWidth = scrollEl.scrollWidth;
 
-            if (textWidth <= containerWidth) {
-                scrollEl.style.animation = "none";
-                return;
-            }
+                if (textWidth <= containerWidth) {
+                    scrollEl.style.animation = "none";
+                    return;
+                }
 
-            const extra = 20;
-            const distance = (textWidth + extra) - containerWidth;
+                const extra = 20;
+                const distance = (textWidth + extra) - containerWidth;
 
-            const speed = 5;
-            const duration = distance / speed;
+                const speed = 5;
+                const duration = distance / speed;
 
-            scrollEl.style.setProperty("--scroll-distance", `-${distance}px`);
-            scrollEl.style.setProperty("--scroll-duration", `${duration}s`);
-            scrollEl.style.animation =
-                `destination-scroll-pingpong var(--scroll-duration) ease-in-out infinite`;
+                scrollEl.style.setProperty("--scroll-distance", `-${distance}px`);
+                scrollEl.style.setProperty("--scroll-duration", `${duration}s`);
+                scrollEl.style.animation =
+                    `destination-scroll-pingpong var(--scroll-duration) ease-in-out infinite`;
             });
         };
 
@@ -244,9 +326,118 @@ class IDFMobiliteCard extends LitElement {
 
         // Scroll des titres RER
         applyScroll(".rer-title-scroll");
+    }
+
+    /********************************************************
+    **                                                     **
+    **        CARROUSEL DE MESSAGES — SCROLL VERTICAL      **
+    **                                                     **
+    *********************************************************/
+    _updateVerticalScroll() {
+        const root = this.shadowRoot;
+        if (!root) return;
+
+        const textBlocks = Array.from(root.querySelectorAll(".idf-message-text"));
+        const container = root.querySelector(".idf-message-container");
+        if (!container) return;
+
+        textBlocks.forEach(block => {
+            const visibleHeight = container.clientHeight;
+            const fullHeight = block.scrollHeight;
+            const extra = 30;
+
+            if (fullHeight > visibleHeight) {
+                // Marge pour éviter la coupure
+                const distance = (fullHeight - visibleHeight) + extra;
+
+                // Scroll lent : 20 px/s
+                const speed = 20;
+
+                // Temps de descente
+                const scrollTime = distance / speed;
+
+                // Pause haut (3s) + pause bas (2s)
+                const pauseTime = 3 + 2;
+
+                // Durée totale
+                const duration = scrollTime + pauseTime;
+
+                block.style.setProperty("--scroll-distance", `-${distance}px`);
+                block.style.setProperty("--scroll-duration", `${duration}s`);
+
+                block.classList.add("scroll-vertical");
+            } else {
+                block.classList.remove("scroll-vertical");
+            }
+        });
+    }
+
+    /********************************************************
+    **                                                     **
+    **       CARROUSEL DE MESSAGES — CLIC SUR UN ONGLET     **
+    **                                                     **
+    *********************************************************/
+    _attachCarouselClickHandler() {
+        const root = this.shadowRoot;
+        if (!root) return;
+
+        const container = root.querySelector(".idf-message-container");
+        if (!container) return;
+
+        const modeImg = root.querySelector(".current-mode-icon");
+
+        // Si un ancien listener existe, on le retire
+        if (this._carouselClickHandler) {
+            container.removeEventListener("click", this._carouselClickHandler);
         }
 
+        // Nouveau listener
+        this._carouselClickHandler = (ev) => {
+            const tab = ev.target.closest(".idf-message-tab");
+            const sidebarItem = ev.target.closest(".idf-message-sidebar-item");
 
+            if (!tab && !sidebarItem) return;
+
+            const tabs = Array.from(root.querySelectorAll(".idf-message-tab"));
+            const sidebar = Array.from(root.querySelectorAll(".idf-message-sidebar-item"));
+
+            // Index réel dans le DOM
+            const index = tab
+                ? tabs.indexOf(tab)
+                : sidebar.indexOf(sidebarItem);
+
+            if (index < 0) return;
+
+            const sidebarContainer = root.querySelector(".idf-message-sidebar");
+            const contentContainer = root.querySelector(".idf-message-content");
+
+            // Repositionner le DOM
+            for (let i = 0; i < index; i++) {
+                sidebarContainer.appendChild(sidebar[i]);
+                contentContainer.appendChild(tabs[i]);
+            }
+
+            // Re-sélectionner les éléments
+            const newTabs = Array.from(root.querySelectorAll(".idf-message-tab"));
+            const newSidebar = Array.from(root.querySelectorAll(".idf-message-sidebar-item"));
+
+            // Activer le premier
+            newTabs.forEach(t => t.classList.remove("active"));
+            newSidebar.forEach(s => s.classList.remove("active"));
+
+            newTabs[0].classList.add("active");
+            newSidebar[0].classList.add("active");
+
+            // Mettre à jour le header
+            const mode = newTabs[0].getAttribute("data-line-mode");
+            if (mode && modeImg && images[`${mode}.png`]) modeImg.src = images[`${mode}.png`];
+
+            this._updateVerticalScroll();
+        };
+
+        // Attacher le nouveau listener
+        container.addEventListener("click", this._carouselClickHandler);
+    }
 
     /********************************************************
     **                                                     **
@@ -257,7 +448,10 @@ class IDFMobiliteCard extends LitElement {
         if (!config.entity) {
             throw new Error("You need to define an entity");
         }
-        this.config = config;
+        this.config = {
+            ...config,
+            max_tabs: Number(config.max_tabs) > 0 ? Number(config.max_tabs) : 3,
+        };
     }
 
     // The height of your card. Home Assistant uses this to automatically
@@ -275,8 +469,8 @@ customElements.define("idf-mobilite-card", IDFMobiliteCard);
 
 window.customCards = window.customCards || [];
 window.customCards.push({
-  type: 'idf-mobilite-card',
-  name: 'Ile de France Mobilité',
-  preview: false,
-  description: 'Lovelace Card to show all types of upcoming vehicles on the Ile de France Mobilite network',
+    type: 'idf-mobilite-card',
+    name: 'Ile de France Mobilité',
+    preview: false,
+    description: 'Lovelace Card to show all types of upcoming vehicles on the Ile de France Mobilite network',
 });

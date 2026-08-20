@@ -182,6 +182,12 @@ import tram_T11 from './tram/T11.svg';
 import tram_T12 from './tram/T12.svg';
 import tram_T13 from './tram/T13.svg';
 
+// status/ SVGs
+import status_no_service from './status/no_service.svg';
+import status_significant_delays from './status/significant_delays.svg';
+import status_disrupted from './status/disrupted.svg';
+import status_information from './status/information.svg';
+
 export const images = {
   // Root PNGs
   'bus.png': bus,
@@ -359,4 +365,9 @@ export const images = {
   'tram/T11.svg': tram_T11,
   'tram/T12.svg': tram_T12,
   'tram/T13.svg': tram_T13,
+  // status/
+  'status/no_service.svg': status_no_service,
+  'status/significant_delays.svg': status_significant_delays,
+  'status/disrupted.svg': status_disrupted,
+  'status/information.svg': status_information,
 };

@@ -25,6 +25,8 @@ Cette carte Lovelace affiche les prochains passages des transports du réseau **
 - RER
 - SNCF
 
+Elle gère également les retards, suppressions et bus de remplacement, avec un mode carrousel optionnel pour l'affichage des messages de perturbation.
+
 Elle utilise l'API **PRIM** (*Plateforme Régionale d'Information pour la Mobilité*).
 
 > ⚠️ **Quota PRIM** : les comptes créés depuis mars 2024 disposent de 1000 appels/jour.
@@ -253,7 +255,9 @@ Voici la liste complète de tous les paramètres disponibles dans la configurati
 | `display_info_message` | `boolean` | `false` | Affiche les messages d'information réseau. |
 | `display_delays_message` | `boolean` | `false` | Affiche les messages de perturbation (retards significatifs, `SIGNIFICANT_DELAYS`). |
 | `display_no_service_message` | `boolean` | `false` | Affiche les alertes de suppression de service (`NO_SERVICE`). |
-| `no_messages_scroll` | `boolean` | `false` | Désactive le défilement horizontal des messages (affichage statique). |
+| `no_messages_scroll` | `boolean` | `false` | Désactive le défilement horizontal des messages (affichage statique). Ignoré si `enable_message_carousel` est activé. |
+| `enable_message_carousel` | `boolean` | `false` | Affiche les messages sous forme de carrousel à onglets (sidebar avec icônes de ligne, rotation automatique toutes les 20s, navigation par clic). |
+| `max_tabs` | `number` | `3` | Nombre maximum d'onglets visibles simultanément dans le carrousel (utilisé uniquement si `enable_message_carousel` est activé). |
 
 ---
 

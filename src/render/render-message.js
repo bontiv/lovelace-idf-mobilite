@@ -95,6 +95,13 @@ export function renderMessages(model, config, images, noScroll = false) {
 
   if (allMessages.length === 0) return "";
 
+  // ------------------------------------------------------------
+  // 6) MODE CARROUSEL (onglets + sidebar, rotation gérée côté composant)
+  // ------------------------------------------------------------
+  if (config.enable_message_carousel) {
+    return renderCarousel(allMessages, config, images);
+  }
+
   if (noScroll) {
     // Affichage statique : un <div> par message avec espacement
     return allMessages
@@ -105,6 +112,60 @@ export function renderMessages(model, config, images, noScroll = false) {
     const concatMessage = allMessages.map(m => m.text).join(" • ");
     return `<span class="message-block">${concatMessage}</span>`;
   }
+}
+
+// ------------------------------------------------------------
+// Construction du HTML du carrousel de messages (onglets + sidebar)
+// ------------------------------------------------------------
+function renderCarousel(allMessages, config, images) {
+  const maxTabs = Number(config.max_tabs) > 0 ? Number(config.max_tabs) : 3;
+  const containerHeight = (maxTabs - 1) * 35 + 60;
+
+  const tabsHtml = allMessages.map((m, index) => `
+    <div class="idf-message-tab ${index === 0 ? "active" : ""}"
+         data-index="${index}"
+         data-line-mode="${m.lineMode || ""}">
+      <div class="idf-message-text">
+        ${m.text}
+      </div>
+    </div>
+  `).join("");
+
+  const sidebarHtml = allMessages.map((m, index) => `
+    <div class="idf-message-sidebar-item ${index === 0 ? "active" : ""}" data-index="${index}">
+      <span class="sidebar-mode-icon">
+        ${m.lineMode && images[`${m.lineMode}.png`]
+      ? `<div class="sidebar-mode-wrapper"><img src="${images[`${m.lineMode}.png`]}" class="sidebar-mode-icon"></div>`
+      : ""}
+      </span>
+      <span class="sidebar-line-icon">
+        ${m.lineMode ? (m.lineIconHtml || "") : `<span class="message-stop-icon">🚏</span>`}
+      </span>
+    </div>
+  `).join("");
+
+  const firstMode = allMessages[0].lineMode;
+  const headerIconSrc = firstMode && images[`${firstMode}.png`] ? images[`${firstMode}.png`] : "";
+
+  return `
+    <div class="idf-message-container" style="max-height:${containerHeight}px;">
+
+      <!-- 🟩 HEADER ABSOLU AU-DESSUS DU CARROUSEL -->
+      <div class="idf-message-current-mode">
+          <!-- L'image est mise à jour dynamiquement par le composant (rotation/click) -->
+          ${headerIconSrc ? `<img class="current-mode-icon" src="${headerIconSrc}" style="padding-right: 8px;">` : ""}
+      </div>
+
+      <div class="idf-message-sidebar">
+          ${sidebarHtml}
+      </div>
+
+      <div class="idf-message-content">
+          ${tabsHtml}
+      </div>
+
+    </div>
+  `;
 }
 
 // ------------------------------------------------------------
@@ -194,19 +255,22 @@ function normalizeMessageForComparison(text) {
 // ------------------------------------------------------------
 // pushMessage (utilise cleanedText)
 // ------------------------------------------------------------
-function getSeverityBadge(severity, type) {
+function getSeverityBadge(severity, type, images) {
   // type === "information" → message réseau
   if (type === "information") {
-    return `<span class="badge badge-info">ℹ️</span>`;
+    return `<img class="severity-icon" src="${images['status/information.svg']}" alt="info">`;
   }
 
   switch (severity) {
     case "NO_SERVICE":
-      return `<span class="badge badge-noservice">❌</span>`;
+      return `<img class="severity-icon" src="${images['status/no_service.svg']}" alt="no service">`;
     case "SIGNIFICANT_DELAYS":
-      return `<span class="badge badge-delays">⚠️</span>`;
+      return `<img class="severity-icon" src="${images['status/significant_delays.svg']}" alt="delays">`;
+    case "DISTURBED":
+    case "DEVIATED":
+      return `<img class="severity-icon" src="${images['status/disrupted.svg']}" alt="disrupted">`;
     default:
-      return `<span class="badge badge-other">🛈</span>`;
+      return `<img class="severity-icon" src="${images['status/disrupted.svg']}" alt="other">`;
   }
 }
 
@@ -226,6 +290,7 @@ function pushMessage(collected, msg, context, images) {
   }
 
   let prefixHtml = "";
+  let lineMode = "";
 
   // ------------------------------------------------------------
   // CONTEXTE LIGNE → icône IDFM officielle
@@ -250,10 +315,14 @@ function pushMessage(collected, msg, context, images) {
     });
 
     if (lineData) {
-       if (lineData.icon)
-         prefixHtml = `<img class="message-line-icon" src = "${images[`${lineData.transportmode}/${lineData.icon}`]}" alt = "${lineData.shortname_line}" class="${lineData.type}-image" />`
-       else
-          prefixHtml = `<div class="message-line-pill" style="color: #${lineData.textcolourweb_hexa};background-color:#${lineData.colourweb_hexa}">${lineData.shortname_line}</div>`
+      lineMode = lineData.transportmode && lineData.transportmode === "rail" && lineData.transportsubmode === "local"
+        ? "rersq"
+        : lineData.transportmode || "";
+
+      if (lineData.icon)
+        prefixHtml = `<img class="message-line-icon" src = "${images[`${lineData.transportmode}/${lineData.icon}`]}" alt = "${lineData.shortname_line}" class="${lineData.type}-image" />`
+      else
+        prefixHtml = `<div class="message-line-pill" style="color: #${lineData.textcolourweb_hexa};background-color:#${lineData.colourweb_hexa}">${lineData.shortname_line}</div>`
     } else {
       // fallback texte
       prefixHtml = `
@@ -273,7 +342,7 @@ function pushMessage(collected, msg, context, images) {
   // ------------------------------------------------------------
   // BADGE + TEXTE
   // ------------------------------------------------------------
-  const badge = getSeverityBadge(msg.severity, msg.type);
+  const badge = getSeverityBadge(msg.severity, msg.type, images);
   const text = `${prefixHtml}${badge} ${baseText}`;
 
   targetArray.push({
@@ -282,7 +351,9 @@ function pushMessage(collected, msg, context, images) {
     type: msg.type,
     severity: msg.severity,
     updated_at: msg.updated_at || null,
-    published_at: msg.published_at || null
+    published_at: msg.published_at || null,
+    lineMode,
+    lineIconHtml: prefixHtml
   });
 }
 

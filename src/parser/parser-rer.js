@@ -27,7 +27,7 @@ export function parseRerFromSiri(
   const station = fixEncodingAndClean(
     stopMon.MonitoredStopVisit.length > 0
       ? stopMon.MonitoredStopVisit[0].MonitoredVehicleJourney.MonitoredCall
-          .StopPointName?.[0]?.value
+        .StopPointName?.[0]?.value
       : "Pas de départ prévu"
   );
 
@@ -39,6 +39,7 @@ export function parseRerFromSiri(
 
   stopMon.MonitoredStopVisit.forEach((stop) => {
     const mvj = stop.MonitoredVehicleJourney;
+    const journeyKey = mvj.FramedVehicleJourneyRef?.DatedVehicleJourneyRef;
     const call = mvj.MonitoredCall;
 
     // --- Filtre des terminus non commerciaux (missions partielles)
@@ -107,9 +108,9 @@ export function parseRerFromSiri(
 
     // --- directionRef --------------------------------------------
     let directionRef =
-        mvj.DestinationShortName?.[0]?.value ||
-         mvj.DestinationRef?.value ||
-        mvj.DirectionRef?.value;
+      mvj.DestinationShortName?.[0]?.value ||
+      mvj.DestinationRef?.value ||
+      mvj.DirectionRef?.value;
 
     directionRef = cleanDirectionRef(directionRef);
 
@@ -135,10 +136,20 @@ export function parseRerFromSiri(
     });
 
     const platform = line?.type?.includes("REPLACEMENT") ? "" :
-        call.DeparturePlatformName?.value ||
-        call.ArrivalPlatformName?.value || "";
+      call.DeparturePlatformName?.value ||
+      call.ArrivalPlatformName?.value || "";
 
     const state = detectState(call, minutes);
+
+    // --- Filtre des trains supprimés fantômes ---
+    // (annulé, sans heure prévue confirmée, pas à quai, information ancienne)
+    const isGhostCancelled =
+      state === "cancelled" &&
+      !call.ExpectedArrivalTime &&
+      !call.VehicleAtStop &&
+      (Date.now() - new Date(stop.RecordedAtTime).getTime()) > 5 * 60 * 1000;
+
+    if (isGhostCancelled) return;
 
     if (minutes < -5 || (maxDelay && minutes > maxDelay)) return;
 
@@ -149,11 +160,17 @@ export function parseRerFromSiri(
     if (!rerMap[lineRef][destKey]) rerMap[lineRef][destKey] = [];
 
     const vehiculeName =
-        mvj.JourneyNote && mvj.JourneyNote.length > 0 && mvj.JourneyNote[0].value !== ""
+      mvj.JourneyNote && mvj.JourneyNote.length > 0 && mvj.JourneyNote[0].value !== ""
         ? mvj.JourneyNote[0].value
         : lineRef.substring(lineRef.indexOf("-") + 1).toLocaleUpperCase();
 
-    if (nb_departure && nb_departure !="" && rerMap[lineRef][destKey].length >= nb_departure) return;
+    if (nb_departure && nb_departure != "" && rerMap[lineRef][destKey].length >= nb_departure) return;
+
+    // --- Filtre des doublons de mission ---
+    if (journeyKey && rerMap[lineRef][destKey].some(d => d.journeyKey === journeyKey)) {
+      return;
+    }
+
     rerMap[lineRef][destKey].push({
       minutes,
       hour,
@@ -161,7 +178,9 @@ export function parseRerFromSiri(
       platform,
       destinationRef: lineStop,
       destinationName,
+      journeyKey,
       vehiculeName,
+      vehicleAtStop: call.VehicleAtStop === true,
     });
 
     if (!rerMeta[lineRef]) rerMeta[lineRef] = line;
@@ -177,14 +196,14 @@ export function parseRerFromSiri(
 
       if (groupDestination) {
         if (groupDestinationName) {
-            // Nom de groupe explicite fourni
-            label = groupDestinationName;
+          // Nom de groupe explicite fourni
+          label = groupDestinationName;
         } else {
-            // Pas de nom explicite : on concatène tous les destinationName
-            const allNames = [...new Set(deps.map((d) => d.destinationName).filter(Boolean))];
-            label = allNames.join(" • ");
+          // Pas de nom explicite : on concatène tous les destinationName
+          const allNames = [...new Set(deps.map((d) => d.destinationName).filter(Boolean))];
+          label = allNames.join(" • ");
         }
-        } else {
+      } else {
         // Pas de groupement : on garde le comportement normal
         label = deps[0]?.destinationName || destKey;
       }
@@ -201,6 +220,8 @@ export function parseRerFromSiri(
           destinationRef: d.destinationRef,
           destinationName: d.destinationName,
           vehiculeName: d.vehiculeName,
+          vehicleAtStop: d.vehicleAtStop,
+          journeyKey: d.journeyKey,
         })),
       };
     });

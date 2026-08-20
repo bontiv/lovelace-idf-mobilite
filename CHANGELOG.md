@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `rollup.config.js`: added `@rollup/plugin-replace` to automatically inject the version from `package.json` into the bundle at build time. The hardcoded version string in `src/idf-mobilite.js` has been replaced by the `__VERSION__` token, ensuring the console banner always displays the correct version without any manual update.
+- `parser-rer.js`: added `journeyKey` (`FramedVehicleJourneyRef.DatedVehicleJourneyRef`) extraction and propagation through the RER/train model, ported from upstream commit `0b6cb65` ("Suite des travaux sur les messages").
+- `src/images/status/`: added four IDFM-style severity SVG icons (`no_service.svg`, `significant_delays.svg`, `disrupted.svg`, `information.svg`), imported and bundled through `src/images/index.js`, ported from upstream commit `0b6cb65`.
+- New `enable_message_carousel` and `max_tabs` card options: messages can now be displayed as a rotating tabbed carousel (sidebar with line/mode icons, one tab per message, automatic rotation every 20s, click-to-select, vertical ping-pong scroll for long texts), ported and adapted from upstream commit `0b6cb65`. Adapted to the fork's `images` embedding mechanism, and to preserve the fork's message deduplication, filtering and date-based sorting pipeline (`render-message.js`, `render-style.js`, `idf-mobilite.js`, `idf-mobilite-card-editor.js`).
+- `idf-mobilite-card-editor.js`: added UI controls for the new carousel mode ("Activer le carrousel de messages" switch and "Nombre maximum d'onglets visibles" number input), with the existing "Ne pas faire défiler les messages" switch now hidden when the carousel is enabled.
+- `idf-mobilite.js`: added `disconnectedCallback()` to clear the carousel rotation interval when the card is removed from the DOM, preventing a dangling timer (fork-only addition, not present upstream).
+
+### Changed
+- `render-message.js`: `getSeverityBadge()` now renders the severity as an `<img>` referencing the bundled SVG icons from the `images` object instead of an emoji `<span>` badge, ported and adapted from upstream commit `0b6cb65` (upstream used raw image URLs; adapted here to the fork's base64 image-embedding mechanism).
+- `render-style.js`: added `.severity-icon` CSS class for the new SVG severity icons, and a full CSS block for the message carousel (`.idf-message-container`, sidebar, tabs, header, vertical scroll animation).
+- `README.md`: documented the `enable_message_carousel` and `max_tabs` options, and mentioned delay/cancellation/replacement-bus handling.
+
+### Fixed
+- `parser-rer.js`: filtered out "ghost" cancelled trains (`state === "cancelled"` with no `ExpectedArrivalTime`, not `VehicleAtStop`, and `RecordedAtTime` older than 5 minutes), avoiding stale cancellation entries lingering in the departures list. Ported from upstream commit `0b6cb65`.
+- `parser-rer.js`: filtered out duplicate mission entries sharing the same `journeyKey` within a line/destination group, preventing the same train from appearing twice. Ported from upstream commit `0b6cb65`.
 
 ## [1.3.0] - 2026-07-10
 
