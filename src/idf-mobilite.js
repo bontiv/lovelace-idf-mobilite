@@ -14,6 +14,7 @@ import { renderMessages } from "./render/render-message.js";
 import { IDFMobiliteStyles } from "./render/render-style.js";
 import { images } from "./images/index.js";
 import { migrateLegacyConfig } from "./config-migration.js";
+import { heartbeatManager, createHeartbeatInstanceId } from "./heartbeat-manager.js";
 
 class IDFMobiliteCard extends LitElement {
     static get properties() {
@@ -29,6 +30,26 @@ class IDFMobiliteCard extends LitElement {
         // Handlers/état internes du carrousel de messages (non réactifs)
         this._carouselClickHandler = null;
         this._messageTabsInterval = null;
+        // Heartbeat "carte affichée" -> backend (voir heartbeat-manager.js)
+        this._heartbeatInstanceId = createHeartbeatInstanceId();
+        this._heartbeatObserver = null;
+    }
+
+    connectedCallback() {
+        super.connectedCallback();
+        heartbeatManager.register(this._heartbeatInstanceId, this.hass);
+
+        // IntersectionObserver plutôt que le seul connectedCallback : certaines
+        // stratégies de dashboard Lovelace gardent les vues non actives montées
+        // dans le DOM (display: none), ce qui ne déclenche pas disconnectedCallback.
+        this._heartbeatObserver = new IntersectionObserver(
+            (entries) => {
+                const visible = entries.some((entry) => entry.isIntersecting);
+                heartbeatManager.setVisible(this._heartbeatInstanceId, visible);
+            },
+            { threshold: 0 }
+        );
+        this._heartbeatObserver.observe(this);
     }
 
     disconnectedCallback() {
@@ -37,6 +58,11 @@ class IDFMobiliteCard extends LitElement {
             clearInterval(this._messageTabsInterval);
             this._messageTabsInterval = null;
         }
+        if (this._heartbeatObserver) {
+            this._heartbeatObserver.disconnect();
+            this._heartbeatObserver = null;
+        }
+        heartbeatManager.unregister(this._heartbeatInstanceId);
     }
 
     /********************************************************
@@ -197,6 +223,10 @@ class IDFMobiliteCard extends LitElement {
 
     updated() {
         super.updated();
+
+        // Garde la référence hass la plus récente pour le heartbeat, même si
+        // l'instance n'est pas (ou plus) visible au moment de l'appel.
+        heartbeatManager.updateHass(this._heartbeatInstanceId, this.hass);
 
         // ------------------------------------------------------------
         // Carrousel de messages (onglets + sidebar rotatifs)
