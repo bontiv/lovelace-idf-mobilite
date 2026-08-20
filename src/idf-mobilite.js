@@ -13,6 +13,7 @@ import { renderRER } from "./render/render-rer.js";
 import { renderMessages } from "./render/render-message.js";
 import { IDFMobiliteStyles } from "./render/render-style.js";
 import { images } from "./images/index.js";
+import { migrateLegacyConfig } from "./config-migration.js";
 
 class IDFMobiliteCard extends LitElement {
     static get properties() {
@@ -52,60 +53,22 @@ class IDFMobiliteCard extends LitElement {
             <div class="${this.getBorderClass()}">
                 <div class="${this.getScreenClass()}">
                     <div class="${this.getContentClass()}">
-                    <!-- Type RER -->
-                    ${this.config.lineType === "RER"
+                    <!-- Arrêts (entities) -->
+                    ${this.getEntitiesConfig().map((entityConfig, index) =>
+            this.config.lineType === "RER"
                 ? this.createRERContent(
-                    this.hass.states[this.config.entity],
-                    this.config.exclude_lines,
-                    this.config.exclude_lines_ref,
-                    this.config.nb_departure_first_line,
-                    this.config.show_hour_departure_first_line,
-                    this.config.show_hour_departure_index_first_line,
-                    this.config.show_departure_platform_first_line,
-                    this.config.group_destination_first_line,
-                    this.config.group_destination_name_first_line,
-                    this.config.max_delay_first_line,
-                    this.config.show_replacement_bus
+                    this.hass.states[entityConfig.entity],
+                    entityConfig,
+                    index,
+                    this.getEntitiesConfig().length
                 )
-                : ""}
-                    <!-- Type BUS -->
-                    ${this.config.lineType === "BUS"
-                ? this.createBUSContent(
-                    this.hass.states[this.config.entity],
-                    this.config.exclude_lines,
-                    this.config.exclude_lines_ref,
-                    this.config.included_destination,
-                    this.config.show_only_included
+                : this.createBUSContent(
+                    this.hass.states[entityConfig.entity],
+                    entityConfig,
+                    index,
+                    this.getEntitiesConfig().length
                 )
-                : ""}
-                    <!-- Deuxieme entitté Type RER -->
-                    ${this.config.second_entity && this.config.lineType === "RER"
-                ? this.createRERContent(
-                    this.hass.states[this.config.second_entity],
-                    this.config.exclude_second_lines,
-                    this.config.exclude_second_lines_ref,
-                    this.config.nb_departure_second_line,
-                    this.config.show_hour_departure_second_line,
-                    this.config.show_hour_departure_index_second_line,
-                    this.config.show_departure_platform_second_line,
-                    this.config.group_destination_second_line,
-                    this.config.group_destination_name_second_line,
-                    this.config.max_delay_second_line,
-                    this.config.show_replacement_bus,
-                    true
-                )
-                : ""}
-                    <!-- Deuxieme entitté Type BUS -->
-                    ${this.config.second_entity && this.config.lineType === "BUS"
-                ? this.createBUSContent(
-                    this.hass.states[this.config.second_entity],
-                    this.config.exclude_second_lines,
-                    this.config.exclude_second_lines_ref,
-                    this.config.included_second_lines_destination,
-                    this.config.show_only_included_second_lines,
-                    true
-                )
-                : ""}
+        )}
                     <!-- Messages -->
                     ${this.createMessageDisplay()}
                     </div>
@@ -149,12 +112,21 @@ class IDFMobiliteCard extends LitElement {
     **                       RER CONTENT                   **
     **                                                     **
     *********************************************************/
-    createRERContent(lineDatas, exclude_lines, exclude_lines_ref, nb_departure, show_hour_departure, show_hour_departure_index, show_departure_platform, groupDestination, groupDestinationName, max_delay, show_replacement_bus, second_entity) {
-        const model = parseRerFromSiri(lineDatas, exclude_lines, exclude_lines_ref, nb_departure, groupDestination, groupDestinationName, max_delay, show_replacement_bus)
+    createRERContent(lineDatas, entityConfig, index, total) {
+        const model = parseRerFromSiri(
+            lineDatas,
+            entityConfig.exclude_lines,
+            entityConfig.exclude_lines_ref,
+            entityConfig.nb_departure,
+            entityConfig.group_destination,
+            entityConfig.group_destination_name,
+            entityConfig.max_delay,
+            this.config.show_replacement_bus
+        )
         if (!model)
             return
         return html`
-            ${renderRER(model, this.config, images, second_entity)}
+            ${renderRER(model, this.config, entityConfig, images, index, total)}
         `;
     }
     /********************************************************
@@ -162,12 +134,18 @@ class IDFMobiliteCard extends LitElement {
     **                       BUS CONTENT                   **
     **                                                     **
     *********************************************************/
-    createBUSContent(lineDatas, exclude_lines, exclude_lines_ref, included_destination, show_only_included, second_entity) {
-        const model = parseBusFromSiri(lineDatas, exclude_lines, exclude_lines_ref, included_destination, show_only_included)
+    createBUSContent(lineDatas, entityConfig, index, total) {
+        const model = parseBusFromSiri(
+            lineDatas,
+            entityConfig.exclude_lines,
+            entityConfig.exclude_lines_ref,
+            entityConfig.included_destination,
+            entityConfig.show_only_included
+        )
         if (!model)
             return
         return html`
-            ${renderBUS(model, this.config, images, second_entity)}
+            ${renderBUS(model, this.config, entityConfig, images, index, total)}
         `;
     }
 
@@ -445,19 +423,28 @@ class IDFMobiliteCard extends LitElement {
     **                                                     **
     *********************************************************/
     setConfig(config) {
-        if (!config.entity) {
+        const migrated = migrateLegacyConfig(config);
+        const entities = Array.isArray(migrated.entities) ? migrated.entities : [];
+
+        if (!entities.length || !entities[0]?.entity) {
             throw new Error("You need to define an entity");
         }
+
         this.config = {
-            ...config,
-            max_tabs: Number(config.max_tabs) > 0 ? Number(config.max_tabs) : 3,
+            ...migrated,
+            entities,
+            max_tabs: Number(migrated.max_tabs) > 0 ? Number(migrated.max_tabs) : 3,
         };
+    }
+
+    getEntitiesConfig() {
+        return Array.isArray(this.config?.entities) ? this.config.entities : [];
     }
 
     // The height of your card. Home Assistant uses this to automatically
     // distribute all cards over the available columns.
     getCardSize() {
-        return this.config.entity.length + 1;
+        return this.getEntitiesConfig().length * 3 + 1;
     }
 
     static async getConfigElement() {

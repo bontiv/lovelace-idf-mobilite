@@ -3,6 +3,7 @@ import {
   html,
   css,
 } from "lit";
+import { migrateLegacyConfig, createEmptyEntityConfig } from "./config-migration.js";
 
 const fireEvent = (node, type, detail, options) => {
   options = options || {};
@@ -20,8 +21,10 @@ const fireEvent = (node, type, detail, options) => {
 class IDFMobiliteCardEditor extends LitElement {
   constructor() {
     super();
-    this._configArray = [];
-    this.currentPage = "first";
+    this.currentPage = "entities";
+    // Index of the entity currently being edited in detail (sub-editor),
+    // or null when the ordered list is shown.
+    this._editingIndex = null;
   }
 
   static get properties() {
@@ -29,20 +32,27 @@ class IDFMobiliteCardEditor extends LitElement {
   }
 
   setConfig(config) {
-    this._config = { ...config };
+    const migrated = migrateLegacyConfig(config);
+    this._config = {
+      ...migrated,
+      entities: Array.isArray(migrated.entities) ? migrated.entities : [],
+    };
   }
 
   showPage(pageName) {
     this.currentPage = pageName;
+    this._editingIndex = null;
     this.requestUpdate();
   }
 
   /* -------------------------
-     GETTERS
+     GETTERS — GLOBAL OPTIONS
   ------------------------- */
 
-  get _entity() { return this._config.entity || ""; }
-  get _second_entity() { return this._config.second_entity || ""; }
+  get _entities() {
+    return Array.isArray(this._config.entities) ? this._config.entities : [];
+  }
+
   get _messages() {
     return Array.isArray(this._config.messages)
       ? this._config.messages
@@ -62,50 +72,11 @@ class IDFMobiliteCardEditor extends LitElement {
   get _enable_message_carousel() { return this._config.enable_message_carousel || false; }
   get _max_tabs() { return this._config.max_tabs ?? 3; }
 
-  get _exclude_lines() { return this._config.exclude_lines || ""; }
-  get _exclude_lines_ref() {
-    return Array.isArray(this._config.exclude_lines_ref)
-      ? this._config.exclude_lines_ref
-      : [];
-  }
-  get _included_destination() { return this._config.included_destination || ""; }
-  get _show_only_included() { return this._config.show_only_included || false; }
-
-  get _exclude_second_lines() { return this._config.exclude_second_lines || ""; }
-  get _exclude_second_lines_ref() {
-    return Array.isArray(this._config.exclude_second_lines_ref)
-      ? this._config.exclude_second_lines_ref
-      : [];
-  }
-  get _included_second_lines_destination() { return this._config.included_second_lines_destination || ""; }
-  get _show_only_included_second_lines() { return this._config.show_only_included_second_lines || false; }
-
   get _show_train_ref() { return this._config.show_train_ref || false; }
 
   get _show_bus_stop_label() { return this._config.show_bus_stop_label ?? false; }
   get _display_third_stop() { return this._config.display_third_stop ?? false; }
   get _show_replacement_bus() { return this._config.show_replacement_bus ?? false; }
-
-  get _nb_departure_first_line() { return this._config.nb_departure_first_line || ""; }
-  get _nb_departure_second_line() { return this._config.nb_departure_second_line || ""; }
-
-  get _max_delay_first_line() { return this._config.max_delay_first_line || ""; }
-  get _max_delay_second_line() { return this._config.max_delay_second_line || ""; }
-
-  get _show_hour_departure_first_line() { return this._config.show_hour_departure_first_line || false; }
-  get _show_hour_departure_second_line() { return this._config.show_hour_departure_second_line || false; }
-
-  get _show_hour_departure_index_first_line() { return this._config.show_hour_departure_index_first_line || ""; }
-  get _show_hour_departure_index_second_line() { return this._config.show_hour_departure_index_second_line || ""; }
-
-  get _show_departure_platform_first_line() { return this._config.show_departure_platform_first_line || false; }
-  get _show_departure_platform_second_line() { return this._config.show_departure_platform_second_line || false; }
-
-  get _group_destination_first_line() { return this._config.group_destination_first_line || false; }
-  get _group_destination_second_line() { return this._config.group_destination_second_line || false; }
-
-  get _group_destination_name_first_line() { return this._config.group_destination_name_first_line || ""; }
-  get _group_destination_name_second_line() { return this._config.group_destination_name_second_line || ""; }
 
   get _destination_scroll() { return this._config.destination_scroll || false; }
 
@@ -114,6 +85,10 @@ class IDFMobiliteCardEditor extends LitElement {
   ---------------------------------------------------- */
   render() {
     if (!this.hass || !this._config) return html``;
+
+    if (this._editingIndex !== null && this._entities[this._editingIndex]) {
+      return this._renderEntityEditor(this._editingIndex);
+    }
 
     return html`
       <div class="card-config">
@@ -128,11 +103,8 @@ class IDFMobiliteCardEditor extends LitElement {
 
           <br/>
           ${this._renderTabs()}
-          <div class="page-container ${this.currentPage === 'first' ? 'active' : ''}">
-            ${this._renderFirstPage()}
-          </div>
-           <div class="page-container ${this.currentPage === 'second' ? 'active' : ''}">
-          ${this._renderSecondPage()}
+          <div class="page-container ${this.currentPage === 'entities' ? 'active' : ''}">
+            ${this._renderEntitiesPage()}
           </div>
           <div class="page-container ${this.currentPage === 'message' ? 'active' : ''}">
             ${this._renderMessagePage()}
@@ -178,50 +150,14 @@ class IDFMobiliteCardEditor extends LitElement {
     `;
   }
 
-  _renderBusExclusionSwicthFirst() {
-    return html`
-    <div>
-        <span style="vertical-align: super;padding-right:5px;">Exclure ces destinations</span>
-        <ha-switch
-          .checked=${this._show_only_included}
-          .configValue=${"show_only_included"}
-          @change=${this._valueChanged}
-        ></ha-switch>
-        <span style="vertical-align: super;padding-right:5px;">&nbsp;&nbsp;Inclure ces destinations</span>
-      </div>
-  `;
-  }
-
-  _renderBusExclusionSwicthSecond() {
-    return html`
-    <div>
-          <span style="vertical-align: super;padding-right:5px;">Exclure ces destinations</span>
-          <ha-switch
-            .checked=${this._show_only_included_second_lines}
-            .configValue=${"show_only_included_second_lines"}
-            @change=${this._valueChanged}
-          ></ha-switch>
-          <span style="vertical-align: super;padding-right:5px;">&nbsp;&nbsp;Inclure ces destinations</span>
-        </div>
-  `;
-  }
-
-
   _renderTabs() {
     return html`
       <div class="tab-group">
         <div
-          class="tab ${this.currentPage === "first" ? "active-tab" : ""}"
-          @click=${() => this.showPage("first")}
+          class="tab ${this.currentPage === "entities" ? "active-tab" : ""}"
+          @click=${() => this.showPage("entities")}
         >
-          Premier Arrêt
-        </div>
-
-        <div
-          class="tab ${this.currentPage === "second" ? "active-tab" : ""}"
-          @click=${() => this.showPage("second")}
-        >
-          Second Arrêt (option)
+          Arrêts
         </div>
 
         <div
@@ -254,85 +190,209 @@ class IDFMobiliteCardEditor extends LitElement {
     });
   }
 
-
   /* ----------------------------------------------------
-     PAGE 1 — PREMIER ARRÊT
+     PAGE — LISTE DES ARRÊTS (entities)
   ---------------------------------------------------- */
-  _renderFirstPage() {
+  _renderEntitiesPage() {
+    const entities = this._entities;
+
     return html`
+      <div class="entities-list">
+        ${entities.length === 0
+        ? html`<div class="entities-empty">Aucun arrêt configuré. Ajoutez-en un ci-dessous.</div>`
+        : entities.map((entityConfig, index) => this._renderEntityRow(entityConfig, index))}
+      </div>
+
+      <div class="entity-add-row">
         <ha-entity-picker
           .includeEntities=${this.getRestSiriSensors()}
           .hass=${this.hass}
-          .value=${this._entity}
-          .configValue=${"entity"}
-          @value-changed=${this._valueChanged}
+          .label=${"Ajouter un arrêt"}
+          @value-changed=${this._addEntityFromPicker}
+        ></ha-entity-picker>
+      </div>
+    `;
+  }
+
+  _renderEntityRow(entityConfig, index) {
+    const entities = this._entities;
+    const stateObj = this.hass.states[entityConfig.entity];
+    const name = stateObj?.attributes?.friendly_name || entityConfig.entity || `Arrêt ${index + 1}`;
+    const isFirst = index === 0;
+    const isLast = index === entities.length - 1;
+
+    return html`
+      <div class="entity-row">
+        <div class="entity-row-index">${index + 1}</div>
+        <div class="entity-row-info">
+          <div class="entity-row-name">${name}</div>
+          ${entityConfig.entity
+        ? html`<div class="entity-row-id">${entityConfig.entity}</div>`
+        : html`<div class="entity-row-id entity-row-id-missing">Entité non définie</div>`}
+        </div>
+        <div class="entity-row-actions">
+          <button
+            class="icon-btn"
+            title="Monter"
+            ?disabled=${isFirst}
+            @click=${() => this._moveEntity(index, -1)}
+          >▲</button>
+          <button
+            class="icon-btn"
+            title="Descendre"
+            ?disabled=${isLast}
+            @click=${() => this._moveEntity(index, 1)}
+          >▼</button>
+          <button
+            class="icon-btn"
+            title="Configurer"
+            @click=${() => this._editEntity(index)}
+          >✎</button>
+          <button
+            class="icon-btn icon-btn-danger"
+            title="Supprimer"
+            @click=${() => this._removeEntity(index)}
+          >✕</button>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ----------------------------------------------------
+     SOUS-ÉDITEUR — DÉTAIL D'UN ARRÊT
+  ---------------------------------------------------- */
+  _renderEntityEditor(index) {
+    const entityConfig = this._entities[index] || createEmptyEntityConfig();
+    const stateObj = this.hass.states[entityConfig.entity];
+    const name = stateObj?.attributes?.friendly_name || entityConfig.entity || `Arrêt ${index + 1}`;
+
+    return html`
+      <div class="card-config">
+        <div class="sub-editor-header">
+          <button class="icon-btn" title="Retour" @click=${this._backToList}>‹</button>
+          <span class="sub-editor-title">${name}</span>
+        </div>
+
+        <ha-entity-picker
+          .includeEntities=${this.getRestSiriSensors()}
+          .hass=${this.hass}
+          .value=${entityConfig.entity || ""}
+          .label=${"Entité"}
+          @value-changed=${(ev) => this._entityPickerChanged(ev, index)}
         ></ha-entity-picker>
 
         <h4>Filtrage des données :</h4>
-        ${this._lineType === "BUS" ? this._renderBusExclusionSwicthFirst() : ""}
+        ${this._lineType === "BUS" ? this._renderBusExclusionSwitch(entityConfig, index) : ""}
         <ha-input
           label="Lignes (ex: bus-210;metro-11)"
-          .value=${this._exclude_lines}
+          .value=${entityConfig.exclude_lines || ""}
           .configValue=${"exclude_lines"}
-          @input=${this._valueChanged}
+          @input=${(ev) => this._entityFieldChanged(ev, index)}
         ></ha-input>
 
         <ha-selector
           .hass=${this.hass}
           .selector=${{ text: { multiple: true } }}
           .label=${"Références de lignes"}
-          .value=${this._exclude_lines_ref}
-          @value-changed=${(ev) => {
-        ev.stopPropagation();
-        this._config = { ...this._config, exclude_lines_ref: ev.detail.value };
-        fireEvent(this, "config-changed", { config: this._config });
-      }}
+          .value=${Array.isArray(entityConfig.exclude_lines_ref) ? entityConfig.exclude_lines_ref : []}
+          @value-changed=${(ev) => this._entityLinesRefChanged(ev, index)}
         ></ha-selector>
 
-        ${this._lineType === "RER" ? this._renderRerOptionsFirst() : ""}
+        ${this._lineType === "BUS"
+        ? html`
+              <ha-input
+                label="Destinations (séparées par ;)"
+                .value=${entityConfig.included_destination || ""}
+                .configValue=${"included_destination"}
+                @input=${(ev) => this._entityFieldChanged(ev, index)}
+              ></ha-input>
+            `
+        : this._renderRerOptions(entityConfig, index)}
+      </div>
     `;
   }
 
-  /* ----------------------------------------------------
-     PAGE 2 — SECOND ARRÊT
-  ---------------------------------------------------- */
-  _renderSecondPage() {
+  _renderBusExclusionSwitch(entityConfig, index) {
     return html`
-        <ha-entity-picker
-          .includeEntities=${this.getRestSiriSensors()}
-          .hass=${this.hass}
-          .value=${this._second_entity}
-          .configValue=${"second_entity"}
-          @value-changed=${this._valueChanged}
-        ></ha-entity-picker>
-
-        <h4>Filtrage des données :</h4>
-        ${this._lineType === "BUS" ? this._renderBusExclusionSwicthSecond() : ""}
-        <ha-input
-          label="Exclure les lignes"
-          .value=${this._exclude_second_lines}
-          .configValue=${"exclude_second_lines"}
-          @input=${this._valueChanged}
-        ></ha-input>
-
-        <ha-selector
-          .hass=${this.hass}
-          .selector=${{ text: { multiple: true } }}
-          .label=${"Exclure les références de lignes"}
-          .value=${this._exclude_second_lines_ref}
-          @value-changed=${(ev) => {
-        ev.stopPropagation();
-        this._config = { ...this._config, exclude_second_lines_ref: ev.detail.value };
-        fireEvent(this, "config-changed", { config: this._config });
-      }}
-        ></ha-selector>
-
-        ${this._lineType === "RER" ? this._renderRerOptionsSecond() : ""}
+      <div>
+        <span style="vertical-align: super;padding-right:5px;">Exclure ces destinations</span>
+        <ha-switch
+          .checked=${entityConfig.show_only_included || false}
+          .configValue=${"show_only_included"}
+          @change=${(ev) => this._entityFieldChanged(ev, index)}
+        ></ha-switch>
+        <span style="vertical-align: super;padding-right:5px;">&nbsp;&nbsp;Inclure ces destinations</span>
+      </div>
     `;
   }
 
   /* ----------------------------------------------------
-     PAGE 3 — MESSAGES
+     SOUS-FONCTIONS RER — OPTIONS PAR ARRÊT
+  ---------------------------------------------------- */
+  _renderRerOptions(entityConfig, index) {
+    return html`
+      <h4>Options d'affichage :</h4>
+
+      <ha-input
+        label="Nombre de départs à afficher (si vide = tous)"
+        .value=${entityConfig.nb_departure || ""}
+        .configValue=${"nb_departure"}
+        @input=${(ev) => this._entityFieldChanged(ev, index)}
+      ></ha-input>
+
+      <ha-input
+        label="Délai maximum (ex: 90 — défaut 60)"
+        .value=${entityConfig.max_delay || ""}
+        .configValue=${"max_delay"}
+        @input=${(ev) => this._entityFieldChanged(ev, index)}
+      ></ha-input>
+
+      <ha-formfield label="Afficher l'heure de départ au lieu du délai">
+        <ha-switch
+          .checked=${entityConfig.show_hour_departure || false}
+          .configValue=${"show_hour_departure"}
+          @change=${(ev) => this._entityFieldChanged(ev, index)}
+        ></ha-switch>
+      </ha-formfield>
+      <br/>
+      ${entityConfig.show_hour_departure ? html`
+        <ha-input
+          label="Nombre de lignes où conserver le délai"
+          .value=${entityConfig.show_hour_departure_index || ""}
+          .configValue=${"show_hour_departure_index"}
+          @input=${(ev) => this._entityFieldChanged(ev, index)}
+        ></ha-input>
+      ` : ""}
+
+      <ha-formfield label="Afficher le quai de départ">
+        <ha-switch
+          .checked=${entityConfig.show_departure_platform || false}
+          .configValue=${"show_departure_platform"}
+          @change=${(ev) => this._entityFieldChanged(ev, index)}
+        ></ha-switch>
+      </ha-formfield>
+      <br/>
+      <ha-formfield label="Grouper les destinations">
+        <ha-switch
+          .checked=${entityConfig.group_destination || false}
+          .configValue=${"group_destination"}
+          @change=${(ev) => this._entityFieldChanged(ev, index)}
+        ></ha-switch>
+      </ha-formfield>
+      <br/>
+      ${entityConfig.group_destination ? html`
+        <ha-input
+          label="Libellé de la destination (si vide = toutes)"
+          .value=${entityConfig.group_destination_name || ""}
+          .configValue=${"group_destination_name"}
+          @input=${(ev) => this._entityFieldChanged(ev, index)}
+        ></ha-input>
+      ` : ""}
+    `;
+  }
+
+  /* ----------------------------------------------------
+     PAGE — MESSAGES
   ---------------------------------------------------- */
   _renderMessagePage() {
     return html`
@@ -506,135 +566,6 @@ class IDFMobiliteCardEditor extends LitElement {
   }
 
   /* ----------------------------------------------------
-     SOUS-FONCTIONS RER — PREMIER ARRÊT
-  ---------------------------------------------------- */
-  _renderRerOptionsFirst() {
-    return html`
-      <h4>Options d'affichage :</h4>
-
-      <ha-input
-        label="Nombre de départs à afficher (si vide = tous)"
-        .value=${this._nb_departure_first_line}
-        .configValue=${"nb_departure_first_line"}
-        @input=${this._valueChanged}
-      ></ha-input>
-
-      <ha-input
-        label="Délai maximum (ex: 90 — défaut 60)"
-        .value=${this._max_delay_first_line}
-        .configValue=${"max_delay_first_line"}
-        @input=${this._valueChanged}
-      ></ha-input>
-
-      <ha-formfield label="Afficher l'heure de départ au lieu du délai">
-        <ha-switch
-          .checked=${this._show_hour_departure_first_line}
-          .configValue=${"show_hour_departure_first_line"}
-          @change=${this._valueChanged}
-        ></ha-switch>
-      </ha-formfield>
-      <br/>
-      ${this._show_hour_departure_first_line ? html`
-        <ha-input
-          label="Nombre de lignes où conserver le délai"
-          .value=${this._show_hour_departure_index_first_line}
-          .configValue=${"show_hour_departure_index_first_line"}
-          @input=${this._valueChanged}
-        ></ha-input>
-      ` : ""}
-
-      <ha-formfield label="Afficher le quai de départ">
-        <ha-switch
-          .checked=${this._show_departure_platform_first_line}
-          .configValue=${"show_departure_platform_first_line"}
-          @change=${this._valueChanged}
-        ></ha-switch>
-      </ha-formfield>
-      <br/>
-      <ha-formfield label="Grouper les destinations">
-        <ha-switch
-          .checked=${this._group_destination_first_line}
-          .configValue=${"group_destination_first_line"}
-          @change=${this._valueChanged}
-        ></ha-switch>
-      </ha-formfield>
-      <br/>
-      ${this._group_destination_first_line ? html`
-        <ha-input
-          label="Libellé de la destination (si vide = toutes)"
-          .value=${this._group_destination_name_first_line}
-          .configValue=${"group_destination_name_first_line"}
-          @input=${this._valueChanged}
-        ></ha-input>
-      ` : ""}
-    `;
-  }
-
-  /* ----------------------------------------------------
-     SOUS-FONCTIONS RER — SECOND ARRÊT
-  ---------------------------------------------------- */
-  _renderRerOptionsSecond() {
-    return html`
-      <h4>Options d'affichage :</h4>
-
-      <ha-input
-        label="Nombre de départs à afficher (si vide = tous)"
-        .value=${this._nb_departure_second_line}
-        .configValue=${"nb_departure_second_line"}
-        @input=${this._valueChanged}
-      ></ha-input>
-
-      <ha-input
-        label="Délai maximum (ex: 90 — défaut 60)"
-        .value=${this._max_delay_second_line}
-        .configValue=${"max_delay_second_line"}
-        @input=${this._valueChanged}
-      ></ha-input>
-
-      <ha-formfield label="Afficher l'heure de départ au lieu du délai">
-        <ha-switch
-          .checked=${this._show_hour_departure_second_line}
-          .configValue=${"show_hour_departure_second_line"}
-          @change=${this._valueChanged}
-        ></ha-switch>
-      </ha-formfield>
-      <br/>
-      ${this._show_hour_departure_second_line ? html`
-        <ha-input
-          label="Nombre de lignes où conserver le délai"
-          .value=${this._show_hour_departure_index_second_line}
-          .configValue=${"show_hour_departure_index_second_line"}
-          @input=${this._valueChanged}
-        ></ha-input>
-      ` : ""}
-
-      <ha-formfield label="Afficher le quai de départ">
-        <ha-switch
-          .checked=${this._show_departure_platform_second_line}
-          .configValue=${"show_departure_platform_second_line"}
-          @change=${this._valueChanged}
-        ></ha-switch>
-      </ha-formfield>
-      <br/>
-      <ha-formfield label="Grouper les destinations">
-        <ha-switch
-          .checked=${this._group_destination_second_line}
-          .configValue=${"group_destination_second_line"}
-          @change=${this._valueChanged}
-        ></ha-switch>
-      </ha-formfield>
-
-      ${this._group_destination_second_line ? html`
-        <ha-input
-          label="Libellé de la destination (si vide = toutes)"
-          .value=${this._group_destination_name_second_line}
-          .configValue=${"group_destination_name_second_line"}
-          @input=${this._valueChanged}
-        ></ha-input>
-      ` : ""}
-    `;
-  }
-  /* ----------------------------------------------------
      CSS COMPLET
   ---------------------------------------------------- */
   static get styles() {
@@ -807,10 +738,146 @@ class IDFMobiliteCardEditor extends LitElement {
         padding: 12px 14px 16px 14px;
         border-top: 1px solid var(--divider-color);
       }
+
+      /* ------------------------------
+         ENTITIES LIST (ordered rows)
+      ------------------------------ */
+      .entities-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .entities-empty {
+        padding: 12px 0;
+        color: var(--secondary-text-color, #6c6c75);
+        font-style: italic;
+      }
+
+      .entity-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border: 1px solid var(--divider-color);
+        border-radius: 6px;
+        background: var(--card-background-color);
+      }
+
+      .entity-row-index {
+        flex: 0 0 auto;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--primary-color, #03a9f4);
+        color: var(--text-primary-color, #fff);
+        font-size: 12px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .entity-row-info {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .entity-row-name {
+        font-weight: 500;
+        color: var(--primary-text-color);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .entity-row-id {
+        font-size: 0.8rem;
+        color: var(--secondary-text-color, #6c6c75);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .entity-row-id-missing {
+        color: var(--error-color, #db4437);
+      }
+
+      .entity-row-actions {
+        flex: 0 0 auto;
+        display: flex;
+        gap: 4px;
+      }
+
+      .entity-add-row {
+        margin-top: 4px;
+        margin-bottom: 16px;
+      }
+
+      /* ------------------------------
+         ICON BUTTONS
+      ------------------------------ */
+      .icon-btn {
+        box-sizing: border-box;
+        min-width: 30px;
+        height: 30px;
+        padding: 0 6px;
+        border-radius: 4px;
+        border: 1px solid var(--divider-color);
+        background: var(--card-background-color);
+        color: var(--primary-text-color);
+        cursor: pointer;
+        font-size: 14px;
+        line-height: 1;
+      }
+
+      .icon-btn:hover:not(:disabled) {
+        background: rgba(0, 0, 0, 0.05);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        .icon-btn:hover:not(:disabled) {
+          background: rgba(255, 255, 255, 0.05);
+        }
+      }
+
+      .icon-btn:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+
+      .icon-btn-danger {
+        color: var(--error-color, #db4437);
+        border-color: var(--error-color, #db4437);
+      }
+
+      /* ------------------------------
+         SUB-EDITOR (entity detail)
+      ------------------------------ */
+      .sub-editor-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+
+      .sub-editor-title {
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: var(--primary-text-color);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
     `;
   }
+
   /* ----------------------------------------------------
-     HANDLERS
+     HANDLERS — OPTIONS GLOBALES
   ---------------------------------------------------- */
 
   _onLineTypeChanged(ev) {
@@ -845,6 +912,102 @@ class IDFMobiliteCardEditor extends LitElement {
 
     fireEvent(this, "config-changed", { config: this._config });
     this.requestUpdate();
+  }
+
+  /* ----------------------------------------------------
+     HANDLERS — LISTE DES ARRÊTS
+  ---------------------------------------------------- */
+
+  _commitEntities(newEntities) {
+    this._config = {
+      ...this._config,
+      entities: newEntities,
+    };
+
+    fireEvent(this, "config-changed", { config: this._config });
+    this.requestUpdate();
+  }
+
+  _addEntityFromPicker(ev) {
+    ev.stopPropagation();
+    const entityId = ev.detail?.value;
+    if (!entityId) return;
+
+    const newEntity = { ...createEmptyEntityConfig(), entity: entityId };
+    this._commitEntities([...this._entities, newEntity]);
+
+    // Reset the picker so another entity can be added right away
+    const picker = ev.target;
+    if (picker) picker.value = "";
+  }
+
+  _moveEntity(index, direction) {
+    const entities = [...this._entities];
+    const targetIndex = index + direction;
+
+    if (targetIndex < 0 || targetIndex >= entities.length) return;
+
+    [entities[index], entities[targetIndex]] = [entities[targetIndex], entities[index]];
+    this._commitEntities(entities);
+  }
+
+  _removeEntity(index) {
+    const entities = [...this._entities];
+    entities.splice(index, 1);
+
+    if (this._editingIndex === index) {
+      this._editingIndex = null;
+    } else if (this._editingIndex !== null && this._editingIndex > index) {
+      this._editingIndex -= 1;
+    }
+
+    this._commitEntities(entities);
+  }
+
+  _editEntity(index) {
+    this._editingIndex = index;
+    this.requestUpdate();
+  }
+
+  _backToList() {
+    this._editingIndex = null;
+    this.requestUpdate();
+  }
+
+  /* ----------------------------------------------------
+     HANDLERS — DÉTAIL D'UN ARRÊT
+  ---------------------------------------------------- */
+
+  _updateEntityField(index, key, value) {
+    const entities = [...this._entities];
+    const current = entities[index] || createEmptyEntityConfig();
+
+    if (current[key] === value) return;
+
+    entities[index] = { ...current, [key]: value };
+    this._commitEntities(entities);
+  }
+
+  _entityFieldChanged(ev, index) {
+    const target = ev.target;
+    const key = target.configValue;
+
+    if (!key) return;
+
+    const newValue =
+      target.checked !== undefined ? target.checked : target.value;
+
+    this._updateEntityField(index, key, newValue);
+  }
+
+  _entityPickerChanged(ev, index) {
+    ev.stopPropagation();
+    this._updateEntityField(index, "entity", ev.detail.value);
+  }
+
+  _entityLinesRefChanged(ev, index) {
+    ev.stopPropagation();
+    this._updateEntityField(index, "exclude_lines_ref", ev.detail.value);
   }
 }
 

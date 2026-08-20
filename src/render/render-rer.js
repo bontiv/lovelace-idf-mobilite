@@ -1,17 +1,18 @@
 // render-rer.js
 import { html } from "lit";
 
-export function renderRER(model, config, images, second_entity = false) {
+export function renderRER(model, config, entityConfig, images, index = 0, total = 1) {
+  const isFirst = index === 0;
   return html`
-    ${renderRerHeader(model, config, images, second_entity)}
-    ${renderRerContent(model, config, images, second_entity)}
+    ${renderRerHeader(model, config, images, isFirst)}
+    ${renderRerContent(model, config, entityConfig, images, isFirst)}
   `;
 }
 
 /* -------------------------------------------------------------
    HEADER
 ------------------------------------------------------------- */
-function renderRerHeader(model, config, images, second_entity) {
+function renderRerHeader(model, config, images, isFirst) {
   const stationName = model.station || "";
   const lastUpdateTime = model.lastUpdate || "";
 
@@ -19,13 +20,13 @@ function renderRerHeader(model, config, images, second_entity) {
 
   return html`
     <div class="rer-header ${headerClass(config)}"
-         style="${second_entity ? "border-radius:0!important" : ""}">
+         style="${!isFirst ? "border-radius:0!important" : ""}">
 
       <div class="rer-station-name${config.wall_panel ? "-nobg" : ""}">
         ${renderStationName(stationName, images, config)}
       </div>
 
-      ${!second_entity ? html`
+      ${isFirst ? html`
         <div class="last-update">
           <div class="last-update-time">${lastUpdateTime}</div>
           <div class="last-update-text${config.wall_panel ? "-nobg" : ""}">
@@ -84,15 +85,15 @@ function renderStationName(stationName, images, config) {
 /* -------------------------------------------------------------
    CONTENT
 ------------------------------------------------------------- */
-function renderRerContent(model, config, images, second_entity) {
+function renderRerContent(model, config, entityConfig, images, isFirst) {
   const lines = model.lines || [];
 
   return html`
     <div class="rer-content">
       ${lines
-        .slice()
-        .sort((a, b) => a.id.localeCompare(b.id))
-        .map((line) => renderRerLine(line, config, images, second_entity))}
+      .slice()
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((line) => renderRerLine(line, config, entityConfig, images, isFirst))}
     </div>
   `;
 }
@@ -100,16 +101,16 @@ function renderRerContent(model, config, images, second_entity) {
 /* -------------------------------------------------------------
    LINE BLOCK
 ------------------------------------------------------------- */
-function renderRerLine(line, config, images, second_entity) {
+function renderRerLine(line, config, entityConfig, images, isFirst) {
   return html`
     ${line.destinations
       .slice()
       .sort((a, b) => a.name.localeCompare(b.name))
-      .map((dest) => renderRerLineBlock(line, dest, config, images, second_entity))}
+      .map((dest) => renderRerLineBlock(line, dest, config, entityConfig, images, isFirst))}
   `;
 }
 
-function renderRerLineBlock(line, dest, config, images, second_entity) {
+function renderRerLineBlock(line, dest, config, entityConfig, images, isFirst) {
   let lineCount = -1;
 
   return html`
@@ -117,9 +118,9 @@ function renderRerLineBlock(line, dest, config, images, second_entity) {
       ${renderRerLineTitle(line, dest.name, config, images)}
 
       ${dest.departures.map((dep) => {
-        lineCount++;
-        return renderRerLineDetail(line, dest, dep, lineCount, config, images, second_entity);
-      })}
+    lineCount++;
+    return renderRerLineDetail(line, dest, dep, lineCount, config, entityConfig, images, isFirst);
+  })}
     </div>
   `;
 }
@@ -142,9 +143,9 @@ function renderRerLineTitle(line, destinationName, config, images) {
       </div>
        <div class="rer-line-title-image">
           ${line.icon ?
-              html`<img src = "${images[`${line.transportmode}/${line.icon}`]}" alt = "${line.shortname_line}" class="${line.type}-image" />`
-                 : html`<div class="bus-line-image-no-ratp" style="color: #${line.textcolorweb_hexa};background-color:#${line.colorweb_hexa}">${line.shortname_line}</div>`
-              }
+      html`<img src = "${images[`${line.transportmode}/${line.icon}`]}" alt = "${line.shortname_line}" class="${line.type}-image" />`
+      : html`<div class="bus-line-image-no-ratp" style="color: #${line.textcolorweb_hexa};background-color:#${line.colorweb_hexa}">${line.shortname_line}</div>`
+    }
         </div>
 
       <div class="rer-line-title-name"><span class="rer-title-scroll">${destinationName}</span></div>
@@ -155,7 +156,7 @@ function renderRerLineTitle(line, destinationName, config, images) {
 /* -------------------------------------------------------------
    LINE DETAIL (one departure)
 ------------------------------------------------------------- */
-function renderRerLineDetail(line, dest, dep, lineCount, config, images, second_entity) {
+function renderRerLineDetail(line, dest, dep, lineCount, config, entityConfig, images, isFirst) {
   const nextDeparture = dep.minutes;
   const nextDepartureHour = dep.hour;
   const platform = dep.platform || "";
@@ -180,13 +181,13 @@ function renderRerLineDetail(line, dest, dep, lineCount, config, images, second_
       </div>
 
       <div class="rer-line-departure">
-        ${renderRerDeparture(nextDeparture, nextDepartureHour, state, lineCount, config, second_entity)}
+        ${renderRerDeparture(nextDeparture, nextDepartureHour, state, lineCount, entityConfig)}
 
         ${platform &&
-        platform !== "unknown" &&
-         ((!second_entity && config.show_departure_platform_first_line) || second_entity && config.show_departure_platform_second_line)
-          ? html`<div class="rer-line-departure-platform">${platform}</div>`
-          : ""}
+      platform !== "unknown" &&
+      entityConfig.show_departure_platform
+      ? html`<div class="rer-line-departure-platform">${platform}</div>`
+      : ""}
       </div>
     </div>
   `;
@@ -195,7 +196,7 @@ function renderRerLineDetail(line, dest, dep, lineCount, config, images, second_
 /* -------------------------------------------------------------
    DEPARTURE FORMATTER
 ------------------------------------------------------------- */
-function renderRerDeparture(nextDeparture, nextDepartureHour, state, lineCount, config, second_ligne) {
+function renderRerDeparture(nextDeparture, nextDepartureHour, state, lineCount, entityConfig) {
 
   // --- 1) Train annulé ---
   if (state === "cancelled") {
@@ -243,19 +244,14 @@ function renderRerDeparture(nextDeparture, nextDepartureHour, state, lineCount, 
   }
 
   // --- 6) Cas normal : minutes / heures ---
-  const showHourFlag = second_ligne
-    ? config.show_hour_departure_second_line
-    : config.show_hour_departure_first_line;
-
-  const showHourIndex = second_ligne
-    ? config.show_hour_departure_index_second_line
-    : config.show_hour_departure_index_first_line;
+  const showHourFlag = entityConfig.show_hour_departure;
+  const showHourIndex = entityConfig.show_hour_departure_index;
 
   let showHour = false;
 
   if (!showHourFlag) {
     showHour = false;
-  } else if (showHourFlag && (showHourIndex === undefined || showHourIndex === null)) {
+  } else if (showHourFlag && (showHourIndex === undefined || showHourIndex === null || showHourIndex === "")) {
     showHour = true;
   } else if (showHourFlag) {
     showHour = lineCount >= showHourIndex;
@@ -267,84 +263,17 @@ function renderRerDeparture(nextDeparture, nextDepartureHour, state, lineCount, 
       : "rer-line-departure-time-content"}">
 
       <div class="${showHour
-        ? "rer-line-departure-message-text"
-        : "rer-line-departure-time"}">
+      ? "rer-line-departure-message-text"
+      : "rer-line-departure-time"}">
         ${showHour ? nextDepartureHour : nextDeparture}
       </div>
 
       ${!showHour
-        ? html`<div class="rer-line-departure-minute">min</div>`
-        : ""}
+      ? html`<div class="rer-line-departure-minute">min</div>`
+      : ""}
     </div>
   `;
 }
-
-
-function renderRerDepartureOld(nextDeparture, nextDepartureHour, nextArrival, lineCount, config, second_ligne) {
-
-  // --- Cas "à l'approche"
-  if (nextDeparture === 0) {
-    return html`
-      <div class="rer-line-departure-message">
-        <div class="rer-line-departure-message-text-blink">à l'approche</div>
-      </div>
-    `;
-  }
-
-  // --- Cas "à quai"
-  if (nextDeparture < 0) {
-    return html`
-      <div class="rer-line-departure-message">
-        <div class="rer-line-departure-message-text">à quai</div>
-      </div>
-    `;
-  }
-
-  // --- Sélection du bon mode selon la ligne
-  const showHourFlag = second_ligne
-    ? config.show_hour_departure_second_line
-    : config.show_hour_departure_first_line;
-
-  const showHourIndex = second_ligne
-    ? config.show_hour_departure_index_second_line
-    : config.show_hour_departure_index_first_line;
-
-  let showHour = false;
-
-  // 1) Si showHourFlag = false → minutes
-  if (!showHourFlag) {
-    showHour = false;
-  }
-
-  // 2) Si showHourFlag = true mais PAS d'index → heure pour tous
-  else if (showHourFlag && (showHourIndex === undefined || showHourIndex === null)) {
-    showHour = true;
-  }
-
-  // 3) Si showHourFlag = true ET index défini
-  else if (showHourFlag) {
-    showHour = lineCount >= showHourIndex;
-  }
-
-  // --- Rendu final
-  return html`
-    <div class="${showHour
-      ? "rer-line-departure-message"
-      : "rer-line-departure-time-content"}">
-
-      <div class="${showHour
-        ? "rer-line-departure-message-text"
-        : "rer-line-departure-time"}">
-        ${showHour ? nextDepartureHour : nextDeparture}
-      </div>
-
-      ${!showHour
-        ? html`<div class="rer-line-departure-minute">min</div>`
-        : ""}
-    </div>
-  `;
-}
-
 
 /* -------------------------------------------------------------
    DESTINATION LABEL

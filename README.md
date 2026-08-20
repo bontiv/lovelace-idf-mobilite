@@ -98,11 +98,16 @@ Certaines options dépendent de ce choix.
 
 ---
 
-### 🟩 2. Premier arrêt
+### 🟩 2. Arrêts
 
-Sélectionnez l'entité contenant les données **Siri**.
+La carte prend en charge une **liste d'arrêts non limitée** : ajoutez autant d'arrêts que nécessaire, réordonnez-les, éditez ou supprimez-les individuellement.
 
-#### Filtrage des lignes
+- **Ajouter un arrêt** : sélectionnez une entité Siri dans le champ situé sous la liste ; l'arrêt est ajouté immédiatement.
+- **Réordonner** : boutons ▲ / ▼ sur chaque ligne pour changer l'ordre d'affichage.
+- **Configurer** (✎) : ouvre le panneau de détail de l'arrêt pour changer l'entité et régler ses options propres (filtrage des lignes, options RER ou BUS).
+- **Supprimer** (✕) : retire l'arrêt de la carte.
+
+#### Filtrage des lignes (par arrêt)
 
 - **Lignes à exclure**
   Exemple : `bus-210;metro-11`
@@ -110,12 +115,12 @@ Sélectionnez l'entité contenant les données **Siri**.
 - **Références de lignes à exclure**
   Pour filtrer des branches spécifiques.
 
-#### Options BUS
+#### Options BUS (par arrêt)
 - Inclure uniquement certaines destinations
 - Ou exclure certaines destinations
 - Switch pour inverser le comportement
 
-#### Options RER / SNCF
+#### Options RER / SNCF (par arrêt)
 - Nombre de départs à afficher
 - Délai maximum (minutes)
 - Afficher l'heure au lieu du délai
@@ -124,13 +129,7 @@ Sélectionnez l'entité contenant les données **Siri**.
 - Grouper les destinations
   - Libellé personnalisé possible
 
----
-
-### 🟧 3. Second arrêt (optionnel)
-
-Permet d'afficher une seconde ligne dans la même carte.
-
-Options identiques au premier arrêt.
+> ℹ️ **Migration automatique** : les configurations créées avant cette fonctionnalité (paramètres `entity` / `second_entity` et suffixes `_first_line` / `_second_line`) continuent de fonctionner sans aucune modification. Elles sont automatiquement converties en liste `entities` dès l'ouverture de l'éditeur ou le chargement de la carte.
 
 ---
 
@@ -188,7 +187,9 @@ Voici la liste complète de tous les paramètres disponibles dans la configurati
 
 ---
 
-### Premier arrêt (entité principale)
+### Arrêts (`entities`)
+
+Depuis la version qui introduit la liste d'arrêts illimitée, la carte utilise un tableau `entities` (comme les cartes natives `entities` ou `history-graph`). Chaque élément du tableau représente un arrêt et accepte les paramètres suivants :
 
 | Paramètre | Type | Défaut | Description |
 |-----------|------|--------|-------------|
@@ -196,53 +197,28 @@ Voici la liste complète de tous les paramètres disponibles dans la configurati
 | `exclude_lines` | `string` | — | Liste de lignes à exclure, séparées par des points-virgules (ex : `bus-210;metro-11`). |
 | `exclude_lines_ref` | `list` | — | Liste de références de lignes à exclure (branches spécifiques). Tableau de chaînes. |
 
-#### Options Bus / Tram / Métro (premier arrêt)
+#### Options Bus / Tram / Métro (par arrêt)
 
 | Paramètre | Type | Défaut | Description |
 |-----------|------|--------|-------------|
 | `included_destination` | `string` | — | Destinations à inclure ou exclure (selon `show_only_included`). Séparées par des points-virgules. |
 | `show_only_included` | `boolean` | `false` | Si `false`, les destinations de `included_destination` sont **exclues**. Si `true`, seules ces destinations sont **incluses**. |
 
-#### Options RER / SNCF (premier arrêt)
+#### Options RER / SNCF (par arrêt)
 
 | Paramètre | Type | Défaut | Description |
 |-----------|------|--------|-------------|
-| `nb_departure_first_line` | `number` | — | Nombre de départs à afficher. Si omis, tous les départs disponibles sont affichés. |
-| `max_delay_first_line` | `number` | `60` | Délai maximum en minutes au-delà duquel les départs ne sont plus affichés. |
-| `show_hour_departure_first_line` | `boolean` | `false` | Affiche l'heure de départ (ex : `14:32`) au lieu du délai en minutes. |
-| `show_hour_departure_index_first_line` | `number` | — | Index à partir duquel l'heure est affichée à la place du délai (les départs avant cet index restent en minutes). Nécessite `show_hour_departure_first_line: true`. |
-| `show_departure_platform_first_line` | `boolean` | `false` | Affiche le numéro de quai de départ. |
-| `group_destination_first_line` | `boolean` | `false` | Regroupe les départs par destination. |
-| `group_destination_name_first_line` | `string` | — | Filtre l'affichage sur une destination précise (libellé exact). Nécessite `group_destination_first_line: true`. |
+| `nb_departure` | `number` | — | Nombre de départs à afficher. Si omis, tous les départs disponibles sont affichés. |
+| `max_delay` | `number` | `60` | Délai maximum en minutes au-delà duquel les départs ne sont plus affichés. |
+| `show_hour_departure` | `boolean` | `false` | Affiche l'heure de départ (ex : `14:32`) au lieu du délai en minutes. |
+| `show_hour_departure_index` | `number` | — | Index à partir duquel l'heure est affichée à la place du délai (les départs avant cet index restent en minutes). Nécessite `show_hour_departure: true`. |
+| `show_departure_platform` | `boolean` | `false` | Affiche le numéro de quai de départ. |
+| `group_destination` | `boolean` | `false` | Regroupe les départs par destination. |
+| `group_destination_name` | `string` | — | Filtre l'affichage sur une destination précise (libellé exact). Nécessite `group_destination: true`. |
 
----
+#### Rétrocompatibilité
 
-### Second arrêt (optionnel)
-
-| Paramètre | Type | Défaut | Description |
-|-----------|------|--------|-------------|
-| `second_entity` | `string` | — | Identifiant d'une seconde entité Home Assistant à afficher dans la même carte. |
-| `exclude_second_lines` | `string` | — | Lignes à exclure pour le second arrêt. Même syntaxe que `exclude_lines`. |
-| `exclude_second_lines_ref` | `list` | — | Références de lignes à exclure pour le second arrêt. Tableau de chaînes. |
-
-#### Options Bus / Tram / Métro (second arrêt)
-
-| Paramètre | Type | Défaut | Description |
-|-----------|------|--------|-------------|
-| `included_second_lines_destination` | `string` | — | Destinations à inclure ou exclure pour le second arrêt. |
-| `show_only_included_second_lines` | `boolean` | `false` | Même comportement que `show_only_included`, appliqué au second arrêt. |
-
-#### Options RER / SNCF (second arrêt)
-
-| Paramètre | Type | Défaut | Description |
-|-----------|------|--------|-------------|
-| `nb_departure_second_line` | `number` | — | Nombre de départs à afficher pour le second arrêt. |
-| `max_delay_second_line` | `number` | `60` | Délai maximum en minutes pour le second arrêt. |
-| `show_hour_departure_second_line` | `boolean` | `false` | Affiche l'heure de départ pour le second arrêt. |
-| `show_hour_departure_index_second_line` | `number` | — | Index de basculement heure/minutes pour le second arrêt. |
-| `show_departure_platform_second_line` | `boolean` | `false` | Affiche le numéro de quai pour le second arrêt. |
-| `group_destination_second_line` | `boolean` | `false` | Regroupe les départs par destination pour le second arrêt. |
-| `group_destination_name_second_line` | `string` | — | Filtre sur une destination précise pour le second arrêt. |
+Les anciennes configurations utilisant `entity` / `second_entity` en clé racine, avec les suffixes `_first_line` / `_second_line` (ainsi que `exclude_second_lines`, `exclude_second_lines_ref`, `included_second_lines_destination`, `show_only_included_second_lines`), restent **entièrement supportées**. Elles sont automatiquement converties vers le tableau `entities` en mémoire, sans qu'aucune action manuelle ne soit nécessaire. Il est toutefois recommandé de rouvrir l'éditeur graphique une fois afin de réenregistrer la configuration au nouveau format.
 
 ---
 
@@ -291,16 +267,17 @@ Voici la liste complète de tous les paramètres disponibles dans la configurati
 ```yaml
 type: custom:idf-mobilite-card
 lineType: RER
-entity: sensor.prim_la_defense
-exclude_lines: ""
-nb_departure_first_line: 5
-max_delay_first_line: 90
-show_hour_departure_first_line: true
-show_hour_departure_index_first_line: 2
-show_departure_platform_first_line: true
-group_destination_first_line: false
-second_entity: sensor.prim_saint_lazare
-nb_departure_second_line: 3
+entities:
+  - entity: sensor.prim_la_defense
+    exclude_lines: ""
+    nb_departure: 5
+    max_delay: 90
+    show_hour_departure: true
+    show_hour_departure_index: 2
+    show_departure_platform: true
+    group_destination: false
+  - entity: sensor.prim_saint_lazare
+    nb_departure: 3
 show_replacement_bus: true
 messages:
   - sensor.prim_messages_ligne_a
@@ -312,6 +289,8 @@ show_screen: false
 wall_panel: false
 destination_scroll: true
 ```
+
+> L'exemple ci-dessus utilise le nouveau format `entities`. L'ancien format à plat (`entity` / `second_entity` / suffixes `_first_line` / `_second_line`) reste accepté, voir [Rétrocompatibilité](#rétrocompatibilité).
 
 
 ## Crédits
